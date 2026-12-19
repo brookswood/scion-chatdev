@@ -1,0 +1,23 @@
+[Unit]
+Description=Scion Virtual Office (ChatDev-style animated studio UI for Google Scion)
+After=network-online.target scion-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__INSTALL_DIR__/backend
+Environment=SCION_HUB_URL=__SCION_HUB_URL__
+Environment=SCION_PUBLIC_URL=__SCION_PUBLIC_URL__
+Environment=SCION_HUB_TOKEN_FILE=__SCION_HUB_TOKEN_FILE__
+Environment=SCION_CLI_PATH=__SCION_CLI_PATH__
+Environment=SCION_PROJECT_DIR=__SCION_PROJECT_DIR__
+Environment=SCION_ALLOW_SEND_MESSAGE=__SCION_ALLOW_SEND_MESSAGE__
+Environment=SCION_STATIC_DIR=__INSTALL_DIR__/frontend/dist
+Environment=HOST=127.0.0.1
+Environment=PORT=__PORT__
+ExecStart=__INSTALL_DIR__/.venv/bin/uvicorn app:app --host 127.0.0.1 --port __PORT__ --log-level info
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

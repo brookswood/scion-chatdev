@@ -1,0 +1,20 @@
+services:
+  scion-chatdev:
+    build: .
+    container_name: scion-chatdev
+    restart: unless-stopped
+    # Bind strictly to host loopback; expose over Tailscale Serve or IAP.
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      SCION_HUB_URL: ${SCION_HUB_URL:-http://host.docker.internal:8080}
+      SCION_PUBLIC_URL: ${SCION_PUBLIC_URL:-}
+      SCION_HUB_TOKEN: ${SCION_HUB_TOKEN:-}
+      SCION_HUB_TOKEN_FILE: /run/scion/dev-token
+      SCION_ALLOW_SEND_MESSAGE: ${SCION_ALLOW_SEND_MESSAGE:-true}
+      SCION_DEFAULT_MODE: ${SCION_DEFAULT_MODE:-live}
+    volumes:
+      # Optional read-only mount of host Scion dev token
+      - ${SCION_HOST_TOKEN_FILE:-~/.scion/dev-token}:/run/scion/dev-token:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

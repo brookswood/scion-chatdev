@@ -1,0 +1,198 @@
+import React from 'react';
+import type {
+  OfficeSnapshot,
+  SeatingMode,
+  ViewFilter,
+} from '../types/office';
+
+interface TopBarProps {
+  snapshot: OfficeSnapshot | null;
+  mode: 'live' | 'demo';
+  selectedProjectId: string;
+  viewFilter: ViewFilter;
+  seatingMode: SeatingMode;
+  showAllBubbles: boolean;
+  replayOpen: boolean;
+  sseConnected: boolean;
+  onModeChange: (mode: 'live' | 'demo') => void;
+  onProjectChange: (projectId: string) => void;
+  onViewFilterChange: (filter: ViewFilter) => void;
+  onSeatingModeChange: (seating: SeatingMode) => void;
+  onToggleBubbles: () => void;
+  onToggleReplay: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  snapshot,
+  mode,
+  selectedProjectId,
+  viewFilter,
+  seatingMode,
+  showAllBubbles,
+  replayOpen,
+  sseConnected,
+  onModeChange,
+  onProjectChange,
+  onViewFilterChange,
+  onSeatingModeChange,
+  onToggleBubbles,
+  onToggleReplay,
+}) => {
+  const hubConnected = snapshot?.hub.connected ?? false;
+  const counts = snapshot?.counts;
+  const scionUrl = snapshot?.scionPublicUrl || '';
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <div className="brand">
+          <span className="brand-mark">◈</span>
+          <div>
+            <div className="brand-title">Scion Virtual Office</div>
+            <div className="brand-sub">
+              <span
+                className={`status-dot ${
+                  mode === 'demo'
+                    ? 'demo'
+                    : hubConnected && sseConnected
+                      ? 'online'
+                      : 'offline'
+                }`}
+              />
+              {mode === 'demo'
+                ? 'Demo Simulation · Live Sprint'
+                : hubConnected
+                  ? `Scion ${snapshot?.hub.scionVersion || 'Hub'} · Live`
+                  : 'Scion Hub Unreachable'}
+            </div>
+          </div>
+        </div>
+
+        <div className="segmented" role="group" aria-label="Source mode">
+          <button
+            type="button"
+            className={mode === 'live' ? 'active' : ''}
+            onClick={() => onModeChange('live')}
+          >
+            Live Scion
+          </button>
+          <button
+            type="button"
+            className={mode === 'demo' ? 'active' : ''}
+            onClick={() => onModeChange('demo')}
+          >
+            Demo Sprint
+          </button>
+        </div>
+
+        {snapshot && snapshot.projects.length > 0 && mode === 'live' && (
+          <select
+            className="select-pill"
+            value={selectedProjectId}
+            onChange={(e) => onProjectChange(e.target.value)}
+            aria-label="Filter Scion project"
+          >
+            <option value="">All Projects ({snapshot.projects.length})</option>
+            {snapshot.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <div className="topbar-center">
+        {counts && (
+          <div className="metric-strip">
+            <span className="metric working" title="Working agents">
+              ● {counts.working} active
+            </span>
+            {counts.waiting > 0 && (
+              <span className="metric waiting" title="Waiting on human input">
+                ! {counts.waiting} waiting
+              </span>
+            )}
+            {counts.error > 0 && (
+              <span className="metric error" title="Error / limits exceeded">
+                ▲ {counts.error} alert
+              </span>
+            )}
+            <span className="metric muted" title="Distinct roles / total runs">
+              {counts.roles} roles · {counts.total} runs
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="topbar-right">
+        <div className="segmented" role="group" aria-label="Agent filter">
+          <button
+            type="button"
+            className={viewFilter === 'roles' ? 'active' : ''}
+            onClick={() => onViewFilterChange('roles')}
+            title="Show latest agent per role"
+          >
+            Team
+          </button>
+          <button
+            type="button"
+            className={viewFilter === 'active' ? 'active' : ''}
+            onClick={() => onViewFilterChange('active')}
+            title="Show active agents only"
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            className={viewFilter === 'all' ? 'active' : ''}
+            onClick={() => onViewFilterChange('all')}
+            title="Show all runs"
+          >
+            All
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className={`ghost-btn ${seatingMode === 'desks' ? 'active' : ''}`}
+          onClick={() =>
+            onSeatingModeChange(seatingMode === 'dynamic' ? 'desks' : 'dynamic')
+          }
+          title="Toggle dynamic lounge walks vs. everyone stationed at department desks"
+        >
+          {seatingMode === 'dynamic' ? 'Dynamic Seating' : 'At Desks'}
+        </button>
+
+        <button
+          type="button"
+          className={`ghost-btn ${showAllBubbles ? 'active' : ''}`}
+          onClick={onToggleBubbles}
+          title="Pin speech bubbles on floor"
+        >
+          Bubbles
+        </button>
+
+        <button
+          type="button"
+          className={`ghost-btn ${replayOpen ? 'active' : ''}`}
+          onClick={onToggleReplay}
+          title="Open ChatDev-style time-lapse replay"
+        >
+          Replay
+        </button>
+
+        {scionUrl && (
+          <a
+            className="scion-link-btn"
+            href={scionUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Scion Dashboard ↗
+          </a>
+        )}
+      </div>
+    </header>
+  );
+};
