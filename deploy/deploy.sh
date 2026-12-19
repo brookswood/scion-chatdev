@@ -46,10 +46,12 @@ RESOLVED_CLI_PATH="${SCION_CLI_PATH/#\~/$REMOTE_HOME}"
 RESOLVED_PROJECT_DIR="${SCION_PROJECT_DIR/#\~/$REMOTE_HOME}"
 
 echo "==> Syncing backend and built frontend to $SCION_SSH_TARGET:$RESOLVED_INSTALL_DIR ..."
-"${SSH_CMD[@]}" "mkdir -p '$RESOLVED_INSTALL_DIR/backend' '$RESOLVED_INSTALL_DIR/frontend/dist'"
+"${SSH_CMD[@]}" "rm -rf '$RESOLVED_INSTALL_DIR/backend/.venv' && mkdir -p '$RESOLVED_INSTALL_DIR/backend' '$RESOLVED_INSTALL_DIR/frontend/dist'"
 
-tar -C "$REPO_ROOT" \
+COPYFILE_DISABLE=1 tar -C "$REPO_ROOT" \
+  --exclude='backend/.venv' \
   --exclude='backend/__pycache__' \
+  --exclude='backend/.pytest_cache' \
   --exclude='backend/tests' \
   --exclude='.DS_Store' \
   -czf - backend frontend/dist \
@@ -58,11 +60,33 @@ tar -C "$REPO_ROOT" \
 echo "==> Setting up Python virtual environment on remote host..."
 "${SSH_CMD[@]}" "
   set -euo pipefail
-  if [ ! -x '$RESOLVED_INSTALL_DIR/.venv/bin/uvicorn' ]; then
-    python3 -m venv '$RESOLVED_INSTALL_DIR/.venv'
+  VENV_DIR='$RESOLVED_INSTALL_DIR/.venv'
+  REQ_FILE='$RESOLVED_INSTALL_DIR/backend/requirements.txt'
+  if [ ! -x \"\$VENV_DIR/bin/uvicorn\" ]; then
+    rm -rf \"\$VENV_DIR\"
+    if python3 -m venv \"\$VENV_DIR\" >/dev/null 2>&1 && [ -x \"\$VENV_DIR/bin/pip\" ]; then
+      \"\$VENV_DIR/bin/pip\" install --quiet --upgrade pip
+      \"\$VENV_DIR/bin/pip\" install --quiet -r \"\$REQ_FILE\"
+    else
+      rm -rf \"\$VENV_DIR\"
+      UV_BIN=\"\$(command -v uv || true)\"
+      if [ -z \"\$UV_BIN\" ] && [ -x \"\$HOME/.local/bin/uv\" ]; then
+        UV_BIN=\"\$HOME/.local/bin/uv\"
+      fi
+      if [ -z \"\$UV_BIN\" ]; then
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        UV_BIN=\"\$HOME/.local/bin/uv\"
+      fi
+      \"\$UV_BIN\" venv --python 3.12 \"\$VENV_DIR\"
+      \"\$UV_BIN\" pip install --python \"\$VENV_DIR/bin/python\" --quiet -r \"\$REQ_FILE\"
+    fi
+  else
+    if [ -x \"\$VENV_DIR/bin/pip\" ]; then
+      \"\$VENV_DIR/bin/pip\" install --quiet -r \"\$REQ_FILE\"
+    elif [ -x \"\$HOME/.local/bin/uv\" ]; then
+      \"\$HOME/.local/bin/uv\" pip install --python \"\$VENV_DIR/bin/python\" --quiet -r \"\$REQ_FILE\"
+    fi
   fi
-  '$RESOLVED_INSTALL_DIR/.venv/bin/pip' install --quiet --upgrade pip
-  '$RESOLVED_INSTALL_DIR/.venv/bin/pip' install --quiet -r '$RESOLVED_INSTALL_DIR/backend/requirements.txt'
 "
 
 echo "==> Installing systemd user service (loopback 127.0.0.1:$PORT)..."
