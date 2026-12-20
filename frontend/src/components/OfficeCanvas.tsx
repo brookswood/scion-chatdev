@@ -2,10 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import type {
   OfficeAgent,
   OfficeHandoff,
-  OfficeStatus,
   SeatingMode,
 } from '../types/office';
-import { OfficeEngine } from '../office/engine';
+import { OfficeEngine, type StoryOverlayState } from '../office/engine';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../office/floorplan';
 
 interface OfficeCanvasProps {
@@ -14,12 +13,9 @@ interface OfficeCanvasProps {
   seatingMode: SeatingMode;
   selectedAgentId: string | null;
   focusAgentId: string | null;
+  directorFollowAgentId: string | null;
   showAllBubbles: boolean;
-  replayOverride?: {
-    activeAgentId?: string;
-    statusByAgent?: Record<string, OfficeStatus>;
-    speechByAgent?: Record<string, string>;
-  };
+  storyOverlay?: StoryOverlayState;
   onSelectAgent: (agent: OfficeAgent | null) => void;
 }
 
@@ -29,8 +25,9 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   seatingMode,
   selectedAgentId,
   focusAgentId,
+  directorFollowAgentId,
   showAllBubbles,
-  replayOverride,
+  storyOverlay,
   onSelectAgent,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -42,10 +39,12 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
 
   const [hoveredAgent, setHoveredAgent] = useState<OfficeAgent | null>(null);
   const cameraRef = useRef({ x: 0, y: 0, scale: 1, initialized: false });
+  const directorTargetRef = useRef<string | null>(directorFollowAgentId);
   const dragRef = useRef({ active: false, startX: 0, startY: 0, camX: 0, camY: 0, moved: false });
 
   selectedIdRef.current = selectedAgentId;
   showBubblesRef.current = showAllBubbles;
+  directorTargetRef.current = directorFollowAgentId;
 
   const fitCamera = () => {
     const el = containerRef.current;
@@ -68,8 +67,8 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   };
 
   useEffect(() => {
-    engineRef.current.syncAgents(agents, handoffs, seatingMode, replayOverride);
-  }, [agents, handoffs, seatingMode, replayOverride]);
+    engineRef.current.syncAgents(agents, handoffs, seatingMode, storyOverlay);
+  }, [agents, handoffs, seatingMode, storyOverlay]);
 
   useEffect(() => {
     if (!focusAgentId || !containerRef.current) return;
@@ -113,6 +112,23 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
       if (ctx) {
         const dpr = window.devicePixelRatio || 1;
         engineRef.current.step();
+
+        // Smooth Director Cam glide toward spotlighted character during Story Theater!
+        if (directorTargetRef.current && !dragRef.current.active && containerRef.current) {
+          const targetPos = engineRef.current.getActorPosition(directorTargetRef.current);
+          if (targetPos) {
+            const rect = containerRef.current.getBoundingClientRect();
+            const desiredScale = Math.min(1.18, Math.max(0.88, rect.width / 1280));
+            // Offset slightly downward so the top Storybook Narrator Card never hides the star!
+            const desiredX = rect.width * 0.56 - targetPos.x * desiredScale;
+            const desiredY = rect.height * 0.56 - targetPos.y * desiredScale;
+            const cam = cameraRef.current;
+            cam.scale += (desiredScale - cam.scale) * 0.06;
+            cam.x += (desiredX - cam.x) * 0.07;
+            cam.y += (desiredY - cam.y) * 0.07;
+          }
+        }
+
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.fillStyle = '#090e18';

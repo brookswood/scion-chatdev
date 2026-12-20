@@ -4,6 +4,7 @@ import type {
   OfficeHandoff,
   OfficeStatus,
   SeatingMode,
+  StoryMood,
 } from '../types/office';
 import {
   buildWalkWaypoints,
@@ -18,10 +19,25 @@ import {
 import {
   drawAvatar,
   drawDesk,
+  drawFlyingScroll,
   drawHandoffArc,
   drawRoom,
   drawSpeechBubble,
+  drawSpotlightOverlay,
 } from './sprites';
+
+export interface StoryOverlayState {
+  activeAgentId?: string;
+  beatId?: string;
+  mood?: StoryMood;
+  nickname?: string;
+  emoji?: string;
+  handoffFromId?: string | null;
+  handoffToId?: string | null;
+  statusByAgent?: Record<string, OfficeStatus>;
+  speechByAgent?: Record<string, string>;
+  storybookMode?: boolean;
+}
 
 export interface AvatarActor {
   agent: OfficeAgent;
@@ -36,22 +52,37 @@ export interface AvatarActor {
   speechUpdatedAtMs: number;
 }
 
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  kind: 'confetti' | 'sparkle' | 'steam' | 'zzz' | 'note';
+  text?: string;
+  size: number;
+}
+
+const CONFETTI_COLORS = ['#fbbf24', '#34d399', '#ec4899', '#38bdf8', '#a855f7', '#fb7185'];
+
 export class OfficeEngine {
   private actors = new Map<string, AvatarActor>();
   private tick = 0;
   private handoffs: OfficeHandoff[] = [];
+  private storyState: StoryOverlayState | undefined;
+  private lastBeatId: string | undefined;
+  private particles: Particle[] = [];
 
   syncAgents(
     agents: OfficeAgent[],
     handoffs: OfficeHandoff[],
     seatingMode: SeatingMode,
-    replayOverride?: {
-      activeAgentId?: string;
-      statusByAgent?: Record<string, OfficeStatus>;
-      speechByAgent?: Record<string, string>;
-    }
+    storyOverride?: StoryOverlayState
   ): void {
     this.handoffs = handoffs;
+    this.storyState = storyOverride;
     const nowMs = Date.now();
     const keepIds = new Set(agents.map((a) => a.id));
 
@@ -61,18 +92,19 @@ export class OfficeEngine {
       }
     }
 
-    // Track per-room slot usage so avatars never stack on the exact same chair.
     const usedSlots = new Map<DepartmentId, number>();
 
     for (const agent of agents) {
       const effectiveStatus =
-        replayOverride?.statusByAgent?.[agent.id] ?? agent.officeStatus;
+        storyOverride?.statusByAgent?.[agent.id] ?? agent.officeStatus;
       const shouldSitAtDesk =
         seatingMode === 'desks' ||
         effectiveStatus === 'working' ||
         effectiveStatus === 'waiting' ||
         effectiveStatus === 'error' ||
-        replayOverride?.activeAgentId === agent.id;
+        storyOverride?.activeAgentId === agent.id ||
+        storyOverride?.handoffFromId === agent.id ||
+        storyOverride?.handoffToId === agent.id;
 
       const targetRoom: DepartmentId = shouldSitAtDesk
         ? agent.department
@@ -90,7 +122,7 @@ export class OfficeEngine {
       };
 
       const speech =
-        replayOverride?.speechByAgent?.[agent.id] ?? agent.latestSpeech;
+        storyOverride?.speechByAgent?.[agent.id] ?? agent.latestSpeech;
 
       const existing = this.actors.get(agent.id);
       if (!existing) {
@@ -129,39 +161,170 @@ export class OfficeEngine {
         }
       }
     }
-  }
 
-  step(): void {
-    this.tick += 1;
-    const speed = 4.2;
-    for (const actor of this.actors.values()) {
-      if (actor.waypoints.length === 0) {
-        actor.isWalking = false;
-        actor.currentRoom = actor.targetRoom;
-        continue;
-      }
-      const next = actor.waypoints[0];
-      const dx = next.x - actor.x;
-      const dy = next.y - actor.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= speed) {
-        actor.x = next.x;
-        actor.y = next.y;
-        actor.waypoints.shift();
-        if (actor.waypoints.length === 0) {
-          actor.isWalking = false;
-          actor.currentRoom = actor.targetRoom;
+    // Trigger celebratory confetti / dramatic steam bursts whenever a new Story Beat starts!
+    if (storyOverride?.beatId && storyOverride.beatId !== this.lastBeatId) {
+      this.lastBeatId = storyOverride.beatId;
+      const star = storyOverride.activeAgentId
+        ? this.actors.get(storyOverride.activeAgentId)
+        : undefined;
+      if (star) {
+        if (storyOverride.mood === 'celebrate') {
+          this.burstConfetti(star.x, star.y - 18, 28);
+        } else if (storyOverride.mood === 'plot_twist') {
+          this.burstSteam(star.x, star.y - 20, 12);
+        } else if (storyOverride.mood === 'sparkle' || storyOverride.mood === 'handoff') {
+          this.burstSparkles(star.x, star.y - 16, 12);
         }
-      } else {
-        actor.x += (dx / dist) * speed;
-        actor.y += (dy / dist) * speed;
-        actor.isWalking = true;
       }
     }
   }
 
+  private burstConfetti(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 1.4 + Math.random() * 2.8;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 2.2,
+        life: 0,
+        maxLife: 55 + Math.floor(Math.random() * 35),
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        kind: 'confetti',
+        size: 3 + Math.random() * 3,
+      });
+    }
+  }
+
+  private burstSparkles(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 16,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: Math.cos(ang) * (0.7 + Math.random() * 1.1),
+        vy: -0.9 - Math.random() * 1.2,
+        life: 0,
+        maxLife: 45 + Math.floor(Math.random() * 25),
+        color: i % 2 === 0 ? '#fde047' : '#38bdf8',
+        kind: 'sparkle',
+        text: i % 3 === 0 ? '✦' : '★',
+        size: 11,
+      });
+    }
+  }
+
+  private burstSteam(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 24,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 0.8,
+        vy: -0.7 - Math.random() * 0.9,
+        life: 0,
+        maxLife: 48 + Math.floor(Math.random() * 25),
+        color: 'rgba(203, 213, 225, 0.7)',
+        kind: 'steam',
+        size: 5 + Math.random() * 5,
+      });
+    }
+  }
+
+  step(): void {
+    this.tick += 1;
+    const speed = 4.6;
+    for (const actor of this.actors.values()) {
+      if (actor.waypoints.length === 0) {
+        actor.isWalking = false;
+        actor.currentRoom = actor.targetRoom;
+      } else {
+        const next = actor.waypoints[0];
+        const dx = next.x - actor.x;
+        const dy = next.y - actor.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= speed) {
+          actor.x = next.x;
+          actor.y = next.y;
+          actor.waypoints.shift();
+          if (actor.waypoints.length === 0) {
+            actor.isWalking = false;
+            actor.currentRoom = actor.targetRoom;
+          }
+        } else {
+          actor.x += (dx / dist) * speed;
+          actor.y += (dy / dist) * speed;
+          actor.isWalking = true;
+        }
+      }
+
+      // Ambient goofy particles!
+      if (!actor.isWalking) {
+        if (actor.agent.officeStatus === 'working' && this.tick % 28 === 0) {
+          this.particles.push({
+            x: actor.x + (Math.random() - 0.5) * 22,
+            y: actor.y - 24,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: -0.65,
+            life: 0,
+            maxLife: 50,
+            color: actor.agent.accentColor,
+            kind: 'note',
+            text: Math.random() > 0.5 ? '✦' : '♪',
+            size: 10,
+          });
+        } else if (actor.currentRoom === 'lounge' && this.tick % 95 === 0) {
+          this.particles.push({
+            x: actor.x + 8,
+            y: actor.y - 22,
+            vx: 0.2,
+            vy: -0.45,
+            life: 0,
+            maxLife: 65,
+            color: '#94a3b8',
+            kind: 'zzz',
+            text: 'z',
+            size: 10,
+          });
+        } else if (actor.agent.officeStatus === 'error' && this.tick % 36 === 0) {
+          this.particles.push({
+            x: actor.x + (Math.random() - 0.5) * 14,
+            y: actor.y - 26,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: -0.55,
+            life: 0,
+            maxLife: 44,
+            color: 'rgba(148, 163, 184, 0.6)',
+            kind: 'steam',
+            size: 5,
+          });
+        }
+      }
+    }
+
+    // Update particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += 1;
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.kind === 'confetti') {
+        p.vy += 0.08;
+        p.vx *= 0.98;
+      } else if (p.kind === 'steam') {
+        p.size += 0.1;
+      }
+      if (p.life >= p.maxLife) {
+        this.particles.splice(i, 1);
+      }
+    }
+    if (this.particles.length > 140) {
+      this.particles.splice(0, this.particles.length - 140);
+    }
+  }
+
   hitTest(worldX: number, worldY: number): OfficeAgent | null {
-    // Check front-to-back (bottom y first)
     const sorted = Array.from(this.actors.values()).sort((a, b) => b.y - a.y);
     for (const actor of sorted) {
       if (Math.hypot(worldX - actor.x, worldY - actor.y) <= 26) {
@@ -216,7 +379,6 @@ export class OfficeEngine {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Active count & slot occupancy map
     const activeByRoom = new Map<DepartmentId, number>();
     const statusBySlot = new Map<string, OfficeStatus>();
     for (const actor of this.actors.values()) {
@@ -245,7 +407,7 @@ export class OfficeEngine {
       }
     }
 
-    // 2. Handoff Arcs between visible actors
+    // 2. Ambient Handoff Arcs
     const visibleHandoffs = this.handoffs
       .filter((h) => this.actors.has(h.fromAgentId) && this.actors.has(h.toAgentId))
       .slice(0, 6);
@@ -264,11 +426,39 @@ export class OfficeEngine {
       );
     });
 
-    // 3. Avatars sorted back-to-front by Y
+    // 3. Theatrical Spotlight Beam when in Story Mode
+    const starId = this.storyState?.activeAgentId;
+    const starActor = starId ? this.actors.get(starId) : undefined;
+    if (this.storyState?.storybookMode && starActor) {
+      drawSpotlightOverlay(
+        ctx,
+        { x: starActor.x, y: starActor.y },
+        WORLD_WIDTH,
+        WORLD_HEIGHT,
+        this.tick
+      );
+    }
+
+    // 4. Dramatic Flying Scroll on active Handoff Beat!
+    if (this.storyState?.handoffFromId && this.storyState?.handoffToId) {
+      const src = this.actors.get(this.storyState.handoffFromId);
+      const dst = this.actors.get(this.storyState.handoffToId);
+      if (src && dst) {
+        drawFlyingScroll(
+          ctx,
+          { x: src.x, y: src.y },
+          { x: dst.x, y: dst.y },
+          this.tick
+        );
+      }
+    }
+
+    // 5. Avatars sorted back-to-front by Y
     const sortedActors = Array.from(this.actors.values()).sort(
       (a, b) => a.y - b.y
     );
     for (const actor of sortedActors) {
+      const isStar = Boolean(starId && actor.agent.id === starId);
       drawAvatar(ctx, {
         x: actor.x,
         y: actor.y,
@@ -280,24 +470,35 @@ export class OfficeEngine {
         isWalking: actor.isWalking,
         isSelected: actor.agent.id === selectedAgentId,
         isHovered: actor.agent.id === hoveredAgentId,
+        isSpotlight: isStar && Boolean(this.storyState?.storybookMode),
+        mood: isStar ? this.storyState?.mood : undefined,
+        nickname: isStar ? this.storyState?.nickname : undefined,
+        emoji: isStar ? this.storyState?.emoji : undefined,
         runCount: actor.agent.runCount,
         tick: this.tick,
       });
     }
 
-    // 4. Speech Bubbles (prioritize selected/hovered/working/most recent, with collision avoidance)
+    // 6. Cartoon Particle Effects (confetti, sparkles, steam, Zzz, notes)
+    this.renderParticles(ctx);
+
+    // 7. Speech Bubbles (prioritize spotlight/selected/hovered/working, with collision avoidance)
     const nowMs = Date.now();
     const speechCandidates = sortedActors
       .filter((a) => Boolean(a.speechText))
       .map((actor) => {
+        const isStar = Boolean(starId && actor.agent.id === starId);
         const isFocus =
-          actor.agent.id === selectedAgentId || actor.agent.id === hoveredAgentId;
+          isStar ||
+          actor.agent.id === selectedAgentId ||
+          actor.agent.id === hoveredAgentId;
         const ageSec = (nowMs - actor.speechUpdatedAtMs) / 1000;
         const isFresh = ageSec < 16;
         const isActive =
           actor.agent.officeStatus === 'working' ||
           actor.agent.officeStatus === 'waiting';
         const score =
+          (isStar ? 2000 : 0) +
           (isFocus ? 1000 : 0) +
           (isActive ? 200 : 0) +
           (isFresh ? 100 : 0) +
@@ -306,7 +507,7 @@ export class OfficeEngine {
       })
       .filter((c) => showAllBubbles || c.isFocus || c.isActive || c.isFresh)
       .sort((a, b) => b.score - a.score)
-      .slice(0, showAllBubbles ? 5 : 3);
+      .slice(0, this.storyState?.storybookMode ? 2 : showAllBubbles ? 5 : 3);
 
     const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
     for (const { actor, isFocus } of speechCandidates) {
@@ -342,5 +543,28 @@ export class OfficeEngine {
         isFocus ? 1 : 0.92
       );
     }
+  }
+
+  private renderParticles(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    for (const p of this.particles) {
+      const alpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      if (p.kind === 'confetti') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size * 0.65);
+      } else if (p.kind === 'steam') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.font = `700 ${p.size}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text || '✦', p.x, p.y);
+      }
+    }
+    ctx.restore();
   }
 }

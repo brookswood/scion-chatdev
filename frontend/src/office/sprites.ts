@@ -1,4 +1,4 @@
-import type { OfficeStatus } from '../types/office';
+import type { OfficeStatus, StoryMood } from '../types/office';
 import type { DeskSlot, RoomDef } from './floorplan';
 
 const SKIN_TONES = ['#f5d0b5', '#e8b490', '#c88c68', '#8d5534', '#f8dcc4'];
@@ -218,6 +218,10 @@ export function drawAvatar(
     isWalking: boolean;
     isSelected: boolean;
     isHovered: boolean;
+    isSpotlight?: boolean;
+    mood?: StoryMood;
+    nickname?: string;
+    emoji?: string;
     runCount: number;
     tick: number;
   }
@@ -232,6 +236,10 @@ export function drawAvatar(
     isWalking,
     isSelected,
     isHovered,
+    isSpotlight,
+    mood,
+    nickname,
+    emoji,
     runCount,
     tick,
   } = params;
@@ -241,11 +249,27 @@ export function drawAvatar(
   const hair = HAIR_COLORS[(h >> 3) % HAIR_COLORS.length];
   const bob = isWalking
     ? Math.sin(tick * 0.35) * 2.5
-    : status === 'working'
-      ? Math.sin(tick * 0.18 + h) * 1.1
-      : Math.sin(tick * 0.06 + h) * 0.8;
+    : mood === 'celebrate'
+      ? Math.abs(Math.sin(tick * 0.28)) * -6
+      : mood === 'plot_twist'
+        ? Math.sin(tick * 0.65) * 1.4
+        : status === 'working'
+          ? Math.sin(tick * 0.18 + h) * 1.1
+          : Math.sin(tick * 0.06 + h) * 0.8;
 
   ctx.save();
+
+  // Golden spotlight ring under star character in Story Mode
+  if (isSpotlight) {
+    const pulse = 26 + Math.sin(tick * 0.12) * 3;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, pulse, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
 
   // Selection or hover halo
   if (isSelected || isHovered) {
@@ -304,10 +328,30 @@ export function drawAvatar(
     ctx.fillRect(px + 6, py - 16, 3, 6);
   }
 
-  // Blinking pixel eyes
+  // Expressive cartoon pixel eyes
   const isBlinking = (tick + (h % 140)) % 180 > 174;
   ctx.fillStyle = '#0f172a';
-  if (isBlinking) {
+  if (mood === 'celebrate') {
+    // Happy Disney ^ ^ crescent eyes!
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(px - 3.5, py - 9, 2.2, Math.PI, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px + 3.5, py - 9, 2.2, Math.PI, 0);
+    ctx.stroke();
+  } else if (mood === 'plot_twist' || status === 'error') {
+    // Surprised O O cartoon eyes!
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(px - 3.6, py - 10, 2.5, 0, Math.PI * 2);
+    ctx.arc(px + 3.6, py - 10, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px - 4.3, py - 10.7, 1.5, 1.5);
+    ctx.fillRect(px + 2.9, py - 10.7, 1.5, 1.5);
+  } else if (isBlinking) {
     ctx.fillRect(px - 5, py - 10, 3, 1);
     ctx.fillRect(px + 2, py - 10, 3, 1);
   } else {
@@ -315,14 +359,35 @@ export function drawAvatar(
     ctx.fillRect(px + 2.5, py - 11, 2.5, 3);
   }
 
+  // Orbiting cartoon dizzy stars on plot_twist!
+  if (mood === 'plot_twist' || (isSpotlight && status === 'error')) {
+    for (let s = 0; s < 3; s++) {
+      const ang = tick * 0.14 + (s * Math.PI * 2) / 3;
+      const sx = px + Math.cos(ang) * 14;
+      const sy = py - 24 + Math.sin(ang) * 4;
+      ctx.fillStyle = s % 2 === 0 ? '#fbbf24' : '#f87171';
+      ctx.font = '700 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('★', sx, sy);
+    }
+  }
+
+  // Floating role emoji badge when spotlighted
+  if (isSpotlight && emoji) {
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(emoji, px + 16, py - 18 + Math.sin(tick * 0.15) * 2.5);
+  }
+
   // Status beacon above head
   drawStatusBadge(ctx, px, py - 27, status, tick);
 
   // Compact nameplate pill underneath
   ctx.font = '600 10px "Inter", system-ui, sans-serif';
-  const label = runCount > 1 ? `${roleLabel} ×${runCount}` : roleLabel;
+  const baseTitle = isSpotlight && nickname ? nickname : roleLabel;
+  const label = runCount > 1 && !isSpotlight ? `${baseTitle} ×${runCount}` : baseTitle;
   const textW = ctx.measureText(label).width;
-  const pillW = Math.min(132, textW + 14);
+  const pillW = Math.min(144, textW + 16);
   const pillX = px - pillW / 2;
   const pillY = y + 21;
 
@@ -503,6 +568,107 @@ export function drawHandoffArc(
   ctx.beginPath();
   ctx.arc(px, py, 1.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+}
+
+export function drawSpotlightOverlay(
+  ctx: CanvasRenderingContext2D,
+  target: { x: number; y: number },
+  worldW: number,
+  worldH: number,
+  tick: number
+): void {
+  ctx.save();
+  // Soft cinematic stage dim with bright golden cutout around the star character
+  const radius = 148 + Math.sin(tick * 0.08) * 6;
+  const grad = ctx.createRadialGradient(
+    target.x,
+    target.y,
+    radius * 0.25,
+    target.x,
+    target.y,
+    radius * 1.9
+  );
+  grad.addColorStop(0, 'rgba(253, 224, 71, 0.14)');
+  grad.addColorStop(0.55, 'rgba(9, 14, 24, 0.08)');
+  grad.addColorStop(1, 'rgba(6, 9, 18, 0.44)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, worldW, worldH);
+
+  // Subtle theatrical top spotlight cone
+  const coneGrad = ctx.createLinearGradient(target.x, 0, target.x, target.y + 40);
+  coneGrad.addColorStop(0, 'rgba(253, 224, 71, 0.16)');
+  coneGrad.addColorStop(1, 'rgba(253, 224, 71, 0.0)');
+  ctx.fillStyle = coneGrad;
+  ctx.beginPath();
+  ctx.moveTo(target.x - 24, 0);
+  ctx.lineTo(target.x + 24, 0);
+  ctx.lineTo(target.x + 95, target.y + 38);
+  ctx.lineTo(target.x - 95, target.y + 38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawFlyingScroll(
+  ctx: CanvasRenderingContext2D,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  tick: number
+): void {
+  ctx.save();
+  const midX = (from.x + to.x) / 2;
+  const midY = Math.min(from.y, to.y) - 90;
+
+  // Golden magic rainbow arc
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 6]);
+  ctx.lineDashOffset = -tick * 1.4;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y - 10);
+  ctx.quadraticCurveTo(midX, midY, to.x, to.y - 10);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Flying scroll position along arc
+  const t = ((tick * 0.018) % 1 + 1) % 1;
+  const px = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * midX + t * t * to.x;
+  const py = (1 - t) * (1 - t) * (from.y - 10) + 2 * (1 - t) * t * midY + t * t * (to.y - 10);
+
+  // Sparkle trail behind scroll
+  for (let i = 1; i <= 4; i++) {
+    const tt = Math.max(0, t - i * 0.045);
+    const sx = (1 - tt) * (1 - tt) * from.x + 2 * (1 - tt) * tt * midX + tt * tt * to.x;
+    const sy = (1 - tt) * (1 - tt) * (from.y - 10) + 2 * (1 - tt) * tt * midY + tt * tt * (to.y - 10);
+    ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#f472b6';
+    ctx.globalAlpha = 1 - i * 0.2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3.8 - i * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Crisp pixel scroll icon
+  ctx.fillStyle = '#fef3c7';
+  roundRect(ctx, px - 12, py - 8, 24, 16, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(px - 14, py - 6, 4, 12);
+  ctx.fillRect(px + 10, py - 6, 4, 12);
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(px, py, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Goofy WHOOSH! caption near peak
+  ctx.font = '800 10px "Inter", sans-serif';
+  ctx.fillStyle = '#fde047';
+  ctx.textAlign = 'center';
+  ctx.fillText('✨ WHOOSH! HANDOFF!', midX, midY - 6);
   ctx.restore();
 }
 

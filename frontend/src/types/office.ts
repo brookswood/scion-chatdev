@@ -139,3 +139,85 @@ export interface ReplayEvent {
 
 export type ViewFilter = 'roles' | 'active' | 'all';
 export type SeatingMode = 'dynamic' | 'desks';
+
+export type StoryMood =
+  | 'sparkle'
+  | 'handoff'
+  | 'typing'
+  | 'celebrate'
+  | 'plot_twist'
+  | 'question'
+  | 'chill';
+
+export interface StoryBeat {
+  id: string;
+  stepNumber: number;
+  kind: 'agent_spawn' | 'handoff' | 'message' | 'complete' | 'plot_twist' | 'waiting' | 'finale';
+  actLabel: string;
+  mood: StoryMood;
+  agentId: string;
+  agentName: string;
+  roleKey: string;
+  roleLabel: string;
+  nickname: string;
+  emoji: string;
+  department: string;
+  status: OfficeStatus;
+  handoffFromId?: string | null;
+  handoffToId?: string | null;
+  headline: string;
+  narration: string;
+  speechBubble: string;
+  funFact: string;
+  rawText: string;
+  timestamp: string;
+  ts: number;
+}
+
+export interface SprintCastMember {
+  roleKey: string;
+  roleLabel: string;
+  nickname: string;
+  emoji: string;
+  accentColor: string;
+  agentId: string;
+}
+
+export interface SprintEpisode {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  outcome: 'shipped' | 'plot_twist' | 'recorded';
+  startedAt: string;
+  endedAt: string;
+  startTs: number;
+  endTs: number;
+  durationLabel: string;
+  agentIds: string[];
+  cast: SprintCastMember[];
+  runCount: number;
+  messageCount: number;
+  handoffCount: number;
+  beats: StoryBeat[];
+}
+
+export interface CastGuideEntry {
+  roleKey: string;
+  roleLabel: string;
+  nickname: string;
+  emoji: string;
+  tagline: string;
+  scionPower: string;
+  roomTip: string;
+  seenInHub: boolean;
+}
+
+export interface SprintsPayload {
+  mode: 'live' | 'demo';
+  sprints: SprintEpisode[];
+  castGuide: CastGuideEntry[];
+  funFacts: string[];
+  agents: OfficeAgent[];
+}
+

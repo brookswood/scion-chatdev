@@ -129,6 +129,9 @@ class FakeScionClient(ScionClient):
         self.sent.append({"agent_id": agent_id, "agent_name": agent_name, "message": message})
         return {"ok": True, "via": "stub", "target": agent_name or agent_id}
 
+    async def fetch_history_snapshot(self, project_id: str | None = None) -> dict[str, object]:
+        return await self.fetch_snapshot(project_id=project_id)
+
 
 def _test_settings(tmp_path: Path) -> Settings:
     return Settings(
@@ -223,3 +226,33 @@ def test_demo_mode_snapshot_and_reply(tmp_path: Path) -> None:
         )
         assert reply.status_code == 200
         assert reply.json()["via"] == "demo_simulator"
+
+
+def test_storybook_sprints_endpoint_live_and_demo(tmp_path: Path) -> None:
+    settings = _test_settings(tmp_path)
+    stub = FakeScionClient(settings)
+    app = create_app(settings=settings, client=stub, demo=DemoSimulator())
+
+    with TestClient(app) as client:
+        live = client.get("/api/sprints?mode=live")
+        assert live.status_code == 200
+        live_data = live.json()
+        sprint_ids = [s["id"] for s in live_data["sprints"]]
+        assert "sprint-215" in sprint_ids
+        assert "sprint-210" in sprint_ids
+        assert "full-studio-reel" in sprint_ids
+        ep215 = next(s for s in live_data["sprints"] if s["id"] == "sprint-215")
+        assert ep215["badge"] == "Multi-Agent Relay"
+        assert any(b["kind"] == "handoff" for b in ep215["beats"])
+        assert all(b["narration"] and b["headline"] for b in ep215["beats"])
+        assert len(live_data["castGuide"]) >= 8
+
+        demo = client.get("/api/sprints?mode=demo")
+        assert demo.status_code == 200
+        demo_data = demo.json()
+        demo_ids = [s["id"] for s in demo_data["sprints"]]
+        assert "sprint-42" in demo_ids
+        assert "sprint-41" in demo_ids
+        ep41 = next(s for s in demo_data["sprints"] if s["id"] == "sprint-41")
+        assert ep41["outcome"] == "plot_twist"
+        assert any(b["mood"] == "plot_twist" for b in ep41["beats"])

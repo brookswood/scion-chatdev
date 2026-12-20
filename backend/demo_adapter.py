@@ -258,3 +258,130 @@ class DemoSimulator:
             scion_public_url=self.scion_public_url,
             allow_send_message=True,
         )
+
+    def history_snapshot(self) -> dict[str, Any]:
+        """Return a multi-episode Demo archive (Episode #42 Relay + Episode #41 Midnight Bug Hunt)."""
+        now = time.time()
+        base42 = now - 3600
+        base41 = now - 9000
+
+        raw_agents: list[dict[str, Any]] = []
+        raw_messages: list[dict[str, Any]] = []
+
+        # Episode #42: Full 8-specialist Feature Factory Relay
+        for idx, (aid, name, template, model) in enumerate(DEMO_PERSONAS):
+            c_ts = base42 + idx * 180
+            u_ts = c_ts + 160
+            raw_agents.append(
+                {
+                    "id": aid,
+                    "slug": name,
+                    "name": name,
+                    "template": template,
+                    "harness": "antigravity",
+                    "resolvedHarness": "antigravity",
+                    "model": model,
+                    "project": DEMO_PROJECT["name"],
+                    "projectId": DEMO_PROJECT["id"],
+                    "phase": "stopped",
+                    "activity": "completed",
+                    "containerStatus": "Exited (0)",
+                    "detail": {"message": "completed"},
+                    "created": self._iso(c_ts),
+                    "updated": self._iso(u_ts),
+                    "lastActivityEvent": self._iso(u_ts),
+                }
+            )
+            if idx < len(SPRINT_BEATS):
+                _, sender_id, recipient_id, text = SPRINT_BEATS[idx]
+                sender_name = next((n for xid, n, _, _ in DEMO_PERSONAS if xid == sender_id), sender_id)
+                recipient_name = next(
+                    (f"agent:{n}" for xid, n, _, _ in DEMO_PERSONAS if xid == recipient_id),
+                    recipient_id,
+                )
+                raw_messages.append(
+                    {
+                        "id": f"demo42-msg-{idx}",
+                        "projectId": DEMO_PROJECT["id"],
+                        "sender": f"agent:{sender_name}",
+                        "senderId": sender_id,
+                        "recipient": recipient_name,
+                        "recipientId": recipient_id,
+                        "agentId": sender_id,
+                        "conversationId": f"conv-{sender_id}",
+                        "type": "message",
+                        "msg": text,
+                        "read": True,
+                        "createdAt": self._iso(c_ts + 60),
+                    }
+                )
+
+        # Episode #41: Midnight Bug Hunt (includes a dramatic Plot Twist limits_exceeded!)
+        ep41_cast = [
+            ("demo41-pm", "demo-task-41-pm-11223344", "scion-persona-pm", "completed", "User reported audio stutter on older phones. Dispatching Architect + Dev!"),
+            ("demo41-arch", "demo-task-41-architect-22334455", "scion-persona-architect", "completed", "Found race condition in ring buffer! Handing fix blueprint to Developer."),
+            ("demo41-dev", "demo-task-41-developer-33445566", "scion-persona-developer", "limits_exceeded", "Fixed buffer lock, ran 18 tests, then hit Scion's 45-minute safety hourglass!"),
+            ("demo41-qa", "demo-task-41-qa-44556677", "scion-persona-qa", "completed", "Verified the saved branch independently—zero stutter, ready to ship!"),
+        ]
+        for idx, (aid, name, template, activity, msg_text) in enumerate(ep41_cast):
+            c_ts = base41 + idx * 240
+            u_ts = c_ts + 210
+            raw_agents.append(
+                {
+                    "id": aid,
+                    "slug": name,
+                    "name": name,
+                    "template": template,
+                    "harness": "antigravity",
+                    "resolvedHarness": "antigravity",
+                    "model": "gemini-4-neon",
+                    "project": DEMO_PROJECT["name"],
+                    "projectId": DEMO_PROJECT["id"],
+                    "phase": "stopped",
+                    "activity": activity,
+                    "containerStatus": "Exited (10)" if activity == "limits_exceeded" else "Exited (0)",
+                    "detail": {"message": activity},
+                    "created": self._iso(c_ts),
+                    "updated": self._iso(u_ts),
+                    "lastActivityEvent": self._iso(u_ts),
+                }
+            )
+            raw_messages.append(
+                {
+                    "id": f"demo41-msg-{idx}",
+                    "projectId": DEMO_PROJECT["id"],
+                    "sender": f"agent:{name}",
+                    "senderId": aid,
+                    "recipient": "user:operator",
+                    "recipientId": "user:operator",
+                    "agentId": aid,
+                    "conversationId": f"conv-{aid}",
+                    "type": "message",
+                    "msg": msg_text,
+                    "read": True,
+                    "createdAt": self._iso(c_ts + 90),
+                }
+            )
+
+        raw_messages.extend(self._custom_messages)
+        templates = [
+            {"id": f"tpl-{idx}", "name": tpl, "slug": tpl}
+            for idx, (_, _, tpl, _) in enumerate(DEMO_PERSONAS)
+        ]
+        return build_office_snapshot(
+            mode="demo",
+            hub_status={
+                "connected": True,
+                "status": "simulated",
+                "scionVersion": "0.4.0-demo",
+                "uptime": "demo",
+                "endpoint": "demo://virtual-studio",
+                "error": None,
+            },
+            projects=[DEMO_PROJECT],
+            raw_agents=raw_agents,
+            raw_messages=raw_messages,
+            raw_templates=templates,
+            scion_public_url=self.scion_public_url,
+            allow_send_message=True,
+        )

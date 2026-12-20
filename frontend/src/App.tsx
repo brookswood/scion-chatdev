@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityTicker } from './components/ActivityTicker';
 import { AgentDrawer } from './components/AgentDrawer';
+import { CastModal } from './components/CastModal';
 import { OfficeCanvas } from './components/OfficeCanvas';
-import { ReplayBar } from './components/ReplayBar';
+import { StoryTheater } from './components/StoryTheater';
 import { TopBar } from './components/TopBar';
+import type { StoryOverlayState } from './office/engine';
 import type {
+  CastGuideEntry,
   OfficeAgent,
   OfficeSnapshot,
   OfficeStatus,
-  ReplayEvent,
   SeatingMode,
+  SprintEpisode,
+  SprintsPayload,
   ViewFilter,
 } from './types/office';
 
@@ -17,6 +21,8 @@ function initialModeFromUrl(): 'live' | 'demo' {
   const params = new URLSearchParams(window.location.search);
   return params.get('mode') === 'demo' ? 'demo' : 'live';
 }
+
+const SPEEDS = [0.75, 1, 1.5, 2];
 
 export const App: React.FC = () => {
   const [mode, setMode] = useState<'live' | 'demo'>(initialModeFromUrl);
@@ -29,13 +35,23 @@ export const App: React.FC = () => {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [focusAgentId, setFocusAgentId] = useState<string | null>(null);
 
-  // Replay state
-  const [replayOpen, setReplayOpen] = useState(false);
-  const [replayEvents, setReplayEvents] = useState<ReplayEvent[]>([]);
-  const [replayIndex, setReplayIndex] = useState(0);
-  const [replayPlaying, setReplayPlaying] = useState(false);
+  // Storybook Theater & Past Sprint Replay state
+  const [theaterOpen, setTheaterOpen] = useState(false);
+  const [castModalOpen, setCastModalOpen] = useState(false);
+  const [sprintsLoading, setSprintsLoading] = useState(false);
+  const [sprints, setSprints] = useState<SprintEpisode[]>([]);
+  const [sprintAgents, setSprintAgents] = useState<OfficeAgent[]>([]);
+  const [castGuide, setCastGuide] = useState<CastGuideEntry[]>([]);
+  const [selectedSprintId, setSelectedSprintId] = useState('');
+  const [beatIndex, setBeatIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speedIdx, setSpeedIdx] = useState(1); // 1x default
+  const [storyMode, setStoryMode] = useState(true); // Goofy Disney Explainer on by default!
+  const [directorCam, setDirectorCam] = useState(true);
 
-  // Fetch initial snapshot + subscribe to SSE
+  const speed = SPEEDS[speedIdx];
+
+  // Fetch live snapshot + SSE stream
   useEffect(() => {
     let closed = false;
     setSseConnected(false);
@@ -54,7 +70,6 @@ export const App: React.FC = () => {
       })
       .catch(() => {});
 
-    // When filtering a specific project, poll; otherwise stream live SSE
     if (selectedProjectId && mode === 'live') {
       const timer = window.setInterval(() => {
         fetch(`/api/snapshot?${query.toString()}`)
@@ -98,49 +113,104 @@ export const App: React.FC = () => {
     };
   }, [mode, selectedProjectId]);
 
-  // Switch automatically to dynamic seating when entering Demo mode for lively walking animations
   useEffect(() => {
     if (mode === 'demo') {
       setSeatingMode('dynamic');
     }
   }, [mode]);
 
-  // Load replay timeline when Replay mode opens
+  // Fetch all past Sprints + Cast Guide whenever Theater or Cast Modal opens
   useEffect(() => {
-    if (!replayOpen) {
-      setReplayPlaying(false);
-      return;
-    }
+    if (!theaterOpen && !castModalOpen) return;
+    let cancelled = false;
+    setSprintsLoading(true);
     const params = new URLSearchParams({ mode });
     if (selectedProjectId && mode === 'live') {
       params.set('project', selectedProjectId);
     }
-    fetch(`/api/replay?${params.toString()}`)
-      .then((r) => (r.ok ? r.json() : { events: [] }))
-      .then((payload: { events: ReplayEvent[] }) => {
-        const evs = payload.events || [];
-        setReplayEvents(evs);
-        setReplayIndex(Math.max(0, evs.length - 1));
+    fetch(`/api/sprints?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: SprintsPayload | null) => {
+        if (cancelled || !data) return;
+        setSprints(data.sprints || []);
+        setCastGuide(data.castGuide || []);
+        setSprintAgents(data.agents || []);
+        if (data.sprints && data.sprints.length > 0) {
+          setSelectedSprintId((prev) =>
+            data.sprints.some((s) => s.id === prev) ? prev : data.sprints[0].id
+          );
+        }
       })
-      .catch(() => setReplayEvents([]));
-  }, [replayOpen, mode, selectedProjectId]);
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSprintsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [theaterOpen, castModalOpen, mode, selectedProjectId]);
 
-  // Auto-advance replay playback
+  const currentSprint = useMemo(
+    () => sprints.find((s) => s.id === selectedSprintId) ?? sprints[0] ?? null,
+    [sprints, selectedSprintId]
+  );
+
+  const beats = currentSprint?.beats ?? [];
+  const currentBeat = beats[Math.min(beatIndex, Math.max(0, beats.length - 1))] ?? null;
+
+  // Auto-advance storybook beats when Playing
   useEffect(() => {
-    if (!replayOpen || !replayPlaying || replayEvents.length <= 1) return;
+    if (!theaterOpen || !playing || beats.length <= 1) return;
+    const intervalMs = Math.max(1200, Math.round(3600 / speed));
     const id = window.setInterval(() => {
-      setReplayIndex((prev) => {
-        if (prev >= replayEvents.length - 1) {
-          setReplayPlaying(false);
+      setBeatIndex((prev) => {
+        if (prev >= beats.length - 1) {
+          setPlaying(false);
           return prev;
         }
         return prev + 1;
       });
-    }, 1250);
+    }, intervalMs);
     return () => window.clearInterval(id);
-  }, [replayOpen, replayPlaying, replayEvents.length]);
+  }, [theaterOpen, playing, beats.length, speed]);
+
+  // Keynote-friendly keyboard navigation in Story Theater (Space, Left, Right)
+  useEffect(() => {
+    if (!theaterOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        setPlaying(false);
+        setBeatIndex((i) => Math.min(Math.max(0, beats.length - 1), i + 1));
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setPlaying(false);
+        setBeatIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [theaterOpen, beats.length]);
 
   const visibleAgents = useMemo(() => {
+    // In Story Theater, focus the floor on the selected Episode's actual cast!
+    if (theaterOpen && currentSprint) {
+      const pool = sprintAgents.length > 0 ? sprintAgents : snapshot?.agents ?? [];
+      const epIdSet = new Set(currentSprint.agentIds);
+      const epAgents = pool.filter((a) => epIdSet.has(a.id));
+      if (epAgents.length > 0) {
+        // For "Full Studio Reel", keep latest per role so 36+ runs stay readable
+        if (currentSprint.id === 'full-studio-reel') {
+          return epAgents.filter((a) => a.isRoleRepresentative);
+        }
+        return epAgents;
+      }
+    }
     const all = snapshot?.agents ?? [];
     if (viewFilter === 'active') {
       return all.filter((a) => a.officeStatus === 'working' || a.officeStatus === 'waiting');
@@ -149,37 +219,58 @@ export const App: React.FC = () => {
       return all.filter((a) => a.isRoleRepresentative);
     }
     return all;
-  }, [snapshot, viewFilter]);
+  }, [theaterOpen, currentSprint, sprintAgents, snapshot, viewFilter]);
 
-  const replayOverride = useMemo(() => {
-    if (!replayOpen || replayEvents.length === 0) return undefined;
+  const storyOverlay: StoryOverlayState | undefined = useMemo(() => {
+    if (!theaterOpen || !currentBeat || beats.length === 0) return undefined;
     const statusByAgent: Record<string, OfficeStatus> = {};
     const speechByAgent: Record<string, string> = {};
-    let activeAgentId: string | undefined;
 
-    for (let i = 0; i <= Math.min(replayIndex, replayEvents.length - 1); i++) {
-      const ev = replayEvents[i];
-      if (!ev.agentId) continue;
-      if (ev.kind === 'agent_spawn') {
-        statusByAgent[ev.agentId] = 'working';
-      } else if (ev.kind === 'agent_state') {
-        statusByAgent[ev.agentId] = ev.status;
-      } else if (ev.kind === 'message') {
-        speechByAgent[ev.agentId] = ev.text;
-        statusByAgent[ev.agentId] = 'working';
-      }
-      if (i === replayIndex) {
-        activeAgentId = ev.agentId;
-        speechByAgent[ev.agentId] = ev.text;
+    // Initialize everyone in this episode as chilling in the lounge until their turn arrives!
+    for (const a of visibleAgents) {
+      statusByAgent[a.id] = 'idle';
+    }
+
+    const endIdx = Math.min(beatIndex, beats.length - 1);
+    for (let i = 0; i <= endIdx; i++) {
+      const b = beats[i];
+      if (!b.agentId) continue;
+      if (b.kind === 'agent_spawn' || b.kind === 'handoff') {
+        statusByAgent[b.agentId] = 'working';
+      } else if (b.kind === 'complete') {
+        statusByAgent[b.agentId] = 'completed';
+      } else if (b.kind === 'plot_twist') {
+        statusByAgent[b.agentId] = 'error';
+      } else if (b.kind === 'waiting') {
+        statusByAgent[b.agentId] = 'waiting';
+      } else if (b.kind === 'message') {
+        statusByAgent[b.agentId] = b.status;
       }
     }
-    return { activeAgentId, statusByAgent, speechByAgent };
-  }, [replayOpen, replayEvents, replayIndex]);
+
+    speechByAgent[currentBeat.agentId] = storyMode
+      ? currentBeat.speechBubble
+      : currentBeat.rawText.slice(0, 110);
+
+    return {
+      activeAgentId: currentBeat.agentId,
+      beatId: currentBeat.id,
+      mood: currentBeat.mood,
+      nickname: currentBeat.nickname,
+      emoji: currentBeat.emoji,
+      handoffFromId: currentBeat.handoffFromId ?? null,
+      handoffToId: currentBeat.handoffToId ?? null,
+      statusByAgent,
+      speechByAgent,
+      storybookMode: storyMode,
+    };
+  }, [theaterOpen, currentBeat, beats, beatIndex, visibleAgents, storyMode]);
 
   const selectedAgent = useMemo(() => {
-    if (!selectedAgentId || !snapshot) return null;
-    return snapshot.agents.find((a) => a.id === selectedAgentId) ?? null;
-  }, [selectedAgentId, snapshot]);
+    if (!selectedAgentId) return null;
+    const pool = theaterOpen && sprintAgents.length > 0 ? sprintAgents : snapshot?.agents ?? [];
+    return pool.find((a) => a.id === selectedAgentId) ?? null;
+  }, [selectedAgentId, theaterOpen, sprintAgents, snapshot]);
 
   const handleSendMessage = async (agent: OfficeAgent, text: string) => {
     const resp = await fetch(`/api/agents/${encodeURIComponent(agent.id)}/message`, {
@@ -198,6 +289,13 @@ export const App: React.FC = () => {
     }
   };
 
+  const openTheater = () => {
+    setSelectedAgentId(null);
+    setBeatIndex(0);
+    setTheaterOpen(true);
+    setPlaying(true);
+  };
+
   return (
     <div className="app-shell">
       <TopBar
@@ -207,21 +305,35 @@ export const App: React.FC = () => {
         viewFilter={viewFilter}
         seatingMode={seatingMode}
         showAllBubbles={showAllBubbles}
-        replayOpen={replayOpen}
+        replayOpen={theaterOpen}
         sseConnected={sseConnected}
         onModeChange={(next) => {
           setMode(next);
           setSelectedAgentId(null);
-          setReplayOpen(false);
+          setSelectedSprintId('');
+          setBeatIndex(0);
+          setPlaying(false);
         }}
         onProjectChange={setSelectedProjectId}
         onViewFilterChange={setViewFilter}
         onSeatingModeChange={setSeatingMode}
         onToggleBubbles={() => setShowAllBubbles((v) => !v)}
-        onToggleReplay={() => setReplayOpen((v) => !v)}
+        onToggleReplay={() => {
+          if (theaterOpen) {
+            setTheaterOpen(false);
+            setPlaying(false);
+          } else {
+            openTheater();
+          }
+        }}
+        onOpenCast={() => setCastModalOpen(true)}
       />
 
-      <main className={`studio-stage ${selectedAgent ? 'drawer-open' : ''}`}>
+      <main
+        className={`studio-stage ${selectedAgent ? 'drawer-open' : ''} ${
+          theaterOpen ? 'theater-open' : ''
+        }`}
+      >
         {snapshot && !snapshot.hub.connected && mode === 'live' && (
           <div className="banner-notice">
             <span>
@@ -236,18 +348,21 @@ export const App: React.FC = () => {
 
         <OfficeCanvas
           agents={visibleAgents}
-          handoffs={snapshot?.handoffs ?? []}
-          seatingMode={replayOpen ? 'dynamic' : seatingMode}
+          handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
+          seatingMode={theaterOpen ? 'dynamic' : seatingMode}
           selectedAgentId={selectedAgentId}
           focusAgentId={focusAgentId}
-          showAllBubbles={showAllBubbles || replayOpen}
-          replayOverride={replayOverride}
+          directorFollowAgentId={
+            theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
+          }
+          showAllBubbles={showAllBubbles || theaterOpen}
+          storyOverlay={storyOverlay}
           onSelectAgent={(agent) => {
             setSelectedAgentId(agent?.id ?? null);
           }}
         />
 
-        {!replayOpen && (
+        {!theaterOpen && (
           <ActivityTicker
             messages={snapshot?.messages ?? []}
             onFocusAgentId={(agentId) => {
@@ -266,24 +381,48 @@ export const App: React.FC = () => {
           onSendMessage={handleSendMessage}
         />
 
-        {replayOpen && (
-          <ReplayBar
-            events={replayEvents}
-            index={replayIndex}
-            playing={replayPlaying}
-            onIndexChange={(idx) => {
-              setReplayPlaying(false);
-              setReplayIndex(idx);
+        {theaterOpen && (
+          <StoryTheater
+            sprints={sprints}
+            selectedSprintId={currentSprint?.id ?? ''}
+            beatIndex={beatIndex}
+            playing={playing}
+            speed={speed}
+            storyMode={storyMode}
+            directorCam={directorCam}
+            loading={sprintsLoading}
+            onSelectSprint={(id) => {
+              setSelectedSprintId(id);
+              setBeatIndex(0);
+              setPlaying(true);
+            }}
+            onBeatIndexChange={(idx) => {
+              setPlaying(false);
+              setBeatIndex(idx);
             }}
             onTogglePlay={() => {
-              if (replayIndex >= replayEvents.length - 1) {
-                setReplayIndex(0);
+              if (beatIndex >= beats.length - 1) {
+                setBeatIndex(0);
               }
-              setReplayPlaying((v) => !v);
+              setPlaying((p) => !p);
             }}
-            onClose={() => setReplayOpen(false)}
+            onCycleSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+            onToggleStoryMode={() => setStoryMode((v) => !v)}
+            onToggleDirectorCam={() => setDirectorCam((v) => !v)}
+            onOpenCast={() => setCastModalOpen(true)}
+            onClose={() => {
+              setTheaterOpen(false);
+              setPlaying(false);
+            }}
           />
         )}
+
+        <CastModal
+          open={castModalOpen}
+          castGuide={castGuide}
+          onClose={() => setCastModalOpen(false)}
+          onStartStoryReplay={openTheater}
+        />
       </main>
     </div>
   );

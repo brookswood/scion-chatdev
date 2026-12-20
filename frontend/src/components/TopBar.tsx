@@ -20,6 +20,7 @@ interface TopBarProps {
   onSeatingModeChange: (seating: SeatingMode) => void;
   onToggleBubbles: () => void;
   onToggleReplay: () => void;
+  onOpenCast: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -37,6 +38,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSeatingModeChange,
   onToggleBubbles,
   onToggleReplay,
+  onOpenCast,
 }) => {
   const hubConnected = snapshot?.hub.connected ?? false;
   const counts = snapshot?.counts;
@@ -175,11 +177,20 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
-          className={`ghost-btn ${replayOpen ? 'active' : ''}`}
+          className={`story-launch-btn ${replayOpen ? 'active' : ''}`}
           onClick={onToggleReplay}
-          title="Open ChatDev-style time-lapse replay"
+          title="Watch past sprints & interactions with goofy Disney-style narration"
         >
-          Replay
+          🎬 Story Replay
+        </button>
+
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={onOpenCast}
+          title="Meet the studio cast & how Google Scion works"
+        >
+          🎭 Meet the Cast
         </button>
 
         {scionUrl && (

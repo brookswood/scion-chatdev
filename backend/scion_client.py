@@ -79,7 +79,7 @@ class ScionClient:
 
         projects_task = self._safe_get("/api/v1/projects")
         agents_task = self._safe_get("/api/v1/agents")
-        messages_task = self._safe_get("/api/v1/messages", {"limit": 100})
+        messages_task = self._safe_get("/api/v1/messages", {"limit": 500})
         templates_task = self._safe_get("/api/v1/templates")
 
         projects_raw, agents_raw, messages_raw, templates_raw = await asyncio.gather(
@@ -90,6 +90,57 @@ class ScionClient:
         agents = self._extract_list(agents_raw, ("agents", "items"))
         messages = self._extract_list(messages_raw, ("items", "messages"))
         templates = self._extract_list(templates_raw, ("templates", "items"))
+
+        return build_office_snapshot(
+            mode="live",
+            hub_status=hub_health,
+            projects=projects,
+            raw_agents=agents,
+            raw_messages=messages,
+            raw_templates=templates,
+            scion_public_url=self.settings.scion_public_url,
+            allow_send_message=self.settings.allow_send_message,
+            selected_project_id=project_id,
+        )
+
+    async def fetch_history_snapshot(self, project_id: str | None = None) -> dict[str, Any]:
+        """Fetch full historical agents + merged messages from all conversations for Sprint Replay."""
+        hub_health = await self.check_health()
+        if not hub_health["connected"]:
+            return await self.fetch_snapshot(project_id=project_id)
+
+        projects_raw, agents_raw, messages_raw, convs_raw, templates_raw = await asyncio.gather(
+            self._safe_get("/api/v1/projects"),
+            self._safe_get("/api/v1/agents"),
+            self._safe_get("/api/v1/messages", {"limit": 500}),
+            self._safe_get("/api/v1/conversations"),
+            self._safe_get("/api/v1/templates"),
+        )
+
+        projects = self._extract_list(projects_raw, ("projects", "items"))
+        agents = self._extract_list(agents_raw, ("agents", "items"))
+        messages = self._extract_list(messages_raw, ("items", "messages"))
+        conversations = self._extract_list(convs_raw, ("conversations", "items"))
+        templates = self._extract_list(templates_raw, ("templates", "items"))
+
+        # Merge messages from individual conversations (bounded concurrency) so no interaction is missed.
+        sem = asyncio.Semaphore(6)
+
+        async def _load_conv(cid: str) -> list[dict[str, Any]]:
+            async with sem:
+                data = await self._safe_get(f"/api/v1/conversations/{cid}/messages")
+                return self._extract_list(data, ("items", "messages"))
+
+        conv_ids = [c["id"] for c in conversations[:40] if c.get("id")]
+        if conv_ids:
+            conv_batches = await asyncio.gather(*(_load_conv(cid) for cid in conv_ids))
+            seen_ids = {m.get("id") for m in messages if m.get("id")}
+            for batch in conv_batches:
+                for item in batch:
+                    mid = item.get("id")
+                    if mid and mid not in seen_ids:
+                        seen_ids.add(mid)
+                        messages.append(item)
 
         return build_office_snapshot(
             mode="live",

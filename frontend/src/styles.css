@@ -681,3 +681,563 @@ body,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Story Replay Launch Button */
+.story-launch-btn {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.32);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.story-launch-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+}
+
+.story-launch-btn.active {
+  box-shadow: 0 0 0 2px #fde047, 0 4px 18px rgba(245, 158, 11, 0.5);
+}
+
+/* Left Episode Picker Drawer */
+.episode-picker {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  bottom: 92px;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  background: rgba(13, 19, 34, 0.94);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.episode-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.episode-picker-head h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.episode-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.episode-card {
+  width: 100%;
+  text-align: left;
+  background: rgba(30, 41, 59, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 11px;
+  padding: 9px 10px;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.episode-card:hover {
+  background: rgba(51, 65, 85, 0.65);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.episode-card.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(99, 102, 241, 0.22));
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4);
+}
+
+.episode-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.episode-badge {
+  color: #fde047;
+}
+
+.episode-outcome.shipped {
+  color: #34d399;
+}
+.episode-outcome.plot_twist {
+  color: #fb7185;
+}
+.episode-outcome.recorded {
+  color: #93c5fd;
+}
+
+.episode-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.episode-cast-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cast-pill {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+}
+
+.episode-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Floating Disney Storybook Narrator Card */
+.story-card {
+  position: absolute;
+  top: 12px;
+  left: 312px;
+  right: 64px;
+  max-width: 660px;
+  margin: 0 auto;
+  background: linear-gradient(160deg, rgba(22, 27, 48, 0.96), rgba(15, 20, 36, 0.95));
+  border: 1.5px solid rgba(251, 191, 36, 0.58);
+  border-radius: 16px;
+  padding: 12px 16px;
+  z-index: 21;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(251, 191, 36, 0.12);
+  transition: left 0.18s ease, right 0.18s ease;
+}
+
+.studio-stage.drawer-open .story-card {
+  right: 384px;
+}
+
+.story-card.mood-plot_twist {
+  border-color: rgba(248, 113, 113, 0.75);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(239, 68, 68, 0.22);
+}
+
+.story-card.mood-celebrate {
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(52, 211, 153, 0.2);
+}
+
+.story-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.story-act-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-emoji {
+  font-size: 18px;
+}
+
+.story-act-pill {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(236, 72, 153, 0.25));
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  color: #fde047;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.story-step {
+  color: var(--muted);
+}
+
+.story-card-toggles {
+  display: flex;
+  gap: 6px;
+}
+
+.story-mode-chip {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.story-mode-chip.active {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fef08a;
+}
+
+.story-headline {
+  margin: 0 0 4px 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.story-narration {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+
+.story-funfact {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #c7d2fe;
+}
+
+.funfact-label {
+  font-weight: 700;
+  color: #fde047;
+}
+
+.story-raw-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.story-raw-pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 84px;
+  overflow-y: auto;
+  color: #cbd5e1;
+}
+
+/* Bottom Theater Director Controls */
+.theater-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  background: rgba(13, 19, 34, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 23;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  transition: right 0.18s ease;
+}
+
+.studio-stage.drawer-open .theater-bar {
+  right: 384px;
+}
+
+.theater-left,
+.theater-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.transport-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.transport-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.transport-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.theater-track {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.theater-track input[type='range'] {
+  width: 100%;
+  accent-color: #fbbf24;
+  margin: 0;
+}
+
+.chapter-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.chapter-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.55;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.chapter-dot.current {
+  opacity: 1;
+  transform: scale(1.35);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Meet the Cast Explainer Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.78);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 18px;
+}
+
+.cast-modal {
+  width: min(920px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  background: #0f172a;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  border-radius: 18px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7);
+}
+
+.cast-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.cast-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fde047;
+  margin-bottom: 4px;
+}
+
+.cast-modal-head h2 {
+  margin: 0 0 6px 0;
+  font-size: 20px;
+}
+
+.cast-modal-head p {
+  margin: 0;
+  max-width: 680px;
+  line-height: 1.48;
+}
+
+.how-it-works-strip {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.how-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.how-num {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.how-step strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+
+.how-step p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.how-arrow {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.cast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.cast-card {
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cast-card.featured {
+  border-color: rgba(129, 140, 248, 0.45);
+}
+
+.cast-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cast-card-emoji {
+  font-size: 22px;
+}
+
+.cast-card-nick {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.cast-card-tagline {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+
+.cast-card-power {
+  font-size: 11px;
+  line-height: 1.38;
+  color: #a5b4fc;
+}
+
+.cast-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.primary-story-btn {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  border: none;
+  color: #fff;
+  border-radius: 9px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .story-card {
+    left: 12px;
+    right: 12px;
+  }
+  .how-it-works-strip {
+    grid-template-columns: 1fr;
+  }
+  .how-arrow {
+    display: none;
+  }
+  .theater-bar {
+    flex-wrap: wrap;
+  }
+}
+

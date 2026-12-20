@@ -17,6 +17,7 @@ from config import Settings
 from demo_adapter import DemoSimulator
 from models import build_replay_events
 from scion_client import ScionBridgeError, ScionClient
+from storybook import build_sprint_episodes
 
 
 class SendMessageRequest(BaseModel):
@@ -180,6 +181,21 @@ def create_app(
             "mode": active_mode,
             "events": build_replay_events(snap),
         }
+
+    @app.get("/api/sprints")
+    async def api_sprints(
+        mode: str | None = Query(default=None, pattern="^(live|demo)$"),
+        project: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        active_mode = mode or cfg.default_mode
+        snap = (
+            demo_sim.history_snapshot()
+            if active_mode == "demo"
+            else await scion_client.fetch_history_snapshot(project_id=project)
+        )
+        payload = build_sprint_episodes(snap)
+        payload["agents"] = snap.get("agents", [])
+        return payload
 
     @app.get("/api/stream")
     async def api_stream(
