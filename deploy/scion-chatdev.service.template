@@ -15,7 +15,8 @@ Environment=SCION_ALLOW_SEND_MESSAGE=__SCION_ALLOW_SEND_MESSAGE__
 Environment=SCION_STATIC_DIR=__INSTALL_DIR__/frontend/dist
 Environment=HOST=127.0.0.1
 Environment=PORT=__PORT__
-ExecStart=__INSTALL_DIR__/.venv/bin/uvicorn app:app --host 127.0.0.1 --port __PORT__ --log-level info
+ExecStart=__INSTALL_DIR__/.venv/bin/uvicorn app:app --host 127.0.0.1 --port __PORT__ --log-level info --timeout-graceful-shutdown 2
+TimeoutStopSec=5
 Restart=on-failure
 RestartSec=3
 

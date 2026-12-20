@@ -19,4 +19,4 @@ ENV SCION_STATIC_DIR=/app/frontend/dist \
     PORT=8090
 
 EXPOSE 8090
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8090", "--timeout-graceful-shutdown", "2"]
