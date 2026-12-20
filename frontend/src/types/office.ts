@@ -155,21 +155,27 @@ export interface StoryBeat {
   stepNumber: number;
   kind: 'agent_spawn' | 'handoff' | 'message' | 'complete' | 'plot_twist' | 'waiting' | 'finale';
   actLabel: string;
+  starkActLabel?: string;
   mood: StoryMood;
   agentId: string;
   agentName: string;
   roleKey: string;
   roleLabel: string;
   nickname: string;
+  starkCallsign?: string;
   emoji: string;
   department: string;
   status: OfficeStatus;
   handoffFromId?: string | null;
   handoffToId?: string | null;
   headline: string;
+  starkHeadline?: string;
   narration: string;
+  starkNarration?: string;
   speechBubble: string;
+  starkSpeechBubble?: string;
   funFact: string;
+  starkFunFact?: string;
   rawText: string;
   timestamp: string;
   ts: number;
@@ -211,6 +217,10 @@ export interface CastGuideEntry {
   tagline: string;
   scionPower: string;
   roomTip: string;
+  starkCallsign?: string;
+  starkTagline?: string;
+  starkPower?: string;
+  starkSector?: string;
   seenInHub: boolean;
 }
 

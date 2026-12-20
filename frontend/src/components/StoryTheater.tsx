@@ -38,6 +38,45 @@ function moodDotColor(mood: StoryBeat['mood']): string {
   }
 }
 
+function pickNarrationVoice(
+  voices: SpeechSynthesisVoice[],
+  isStark: boolean
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  if (isStark) {
+    // Prefer refined British male voices (Paul Bettany / J.A.R.V.I.S. cadence)
+    const starkPriority = [
+      /daniel.*(premium|enhanced)/i,
+      /^daniel\b/i,
+      /google uk english male/i,
+      /\barthur\b/i,
+      /\boliver\b/i,
+      /\bmalcolm\b/i,
+      /\bjamie\b/i,
+      /en[-_]gb/i,
+    ];
+    for (const pattern of starkPriority) {
+      const match = voices.find((v) => pattern.test(v.name) || pattern.test(v.lang));
+      if (match) return match;
+    }
+  } else {
+    // Warm, expressive Disney storybook voices
+    const storyPriority = [
+      /samantha.*(premium|enhanced)/i,
+      /^samantha\b/i,
+      /google us english/i,
+      /\bkaren\b/i,
+      /\bmoira\b/i,
+      /en[-_]us/i,
+    ];
+    for (const pattern of storyPriority) {
+      const match = voices.find((v) => pattern.test(v.name) || pattern.test(v.lang));
+      if (match) return match;
+    }
+  }
+  return voices.find((v) => v.lang.toLowerCase().startsWith('en')) ?? voices[0];
+}
+
 export const StoryTheater: React.FC<StoryTheaterProps> = ({
   theme,
   sprints,
@@ -59,28 +98,60 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
 }) => {
   const [episodesOpen, setEpisodesOpen] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
+    typeof window !== 'undefined' && 'speechSynthesis' in window
+      ? window.speechSynthesis.getVoices()
+      : []
+  );
   const isStark = theme === 'stark';
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const syncVoices = () => setVoices(window.speechSynthesis.getVoices());
+    syncVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
+    };
+  }, []);
 
   const currentSprint =
     sprints.find((s) => s.id === selectedSprintId) ?? sprints[0] ?? null;
   const beats = currentSprint?.beats ?? [];
   const currentBeat = beats[Math.min(beatIndex, Math.max(0, beats.length - 1))] ?? null;
 
-  // Optional browser narrator voice (Web Speech API, off by default)
+  // Optional browser narrator voice (British J.A.R.V.I.S. in Stark HUD; warm narrator in Studio)
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     if (!voiceEnabled || !currentBeat) return;
-    const text = storyMode
-      ? `${currentBeat.headline}. ${currentBeat.narration}`
-      : currentBeat.rawText;
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = Math.min(1.35, Math.max(0.85, speed));
+    const activeHeadline = isStark
+      ? currentBeat.starkHeadline || currentBeat.headline
+      : currentBeat.headline;
+    const activeNarration = isStark
+      ? currentBeat.starkNarration || currentBeat.narration
+      : currentBeat.narration;
+    const rawSpeech = storyMode ? `${activeHeadline}. ${activeNarration}` : currentBeat.rawText;
+    const cleaned = rawSpeech
+      .replace(/["“”‘’]/g, '')
+      .replace(/J\.A\.R\.V\.I\.S\./g, 'Jarvis')
+      .replace(/\/\/|→/g, ', ');
+
+    const utter = new SpeechSynthesisUtterance(cleaned);
+    const chosenVoice = pickNarrationVoice(voices, isStark);
+    if (chosenVoice) {
+      utter.voice = chosenVoice;
+      utter.lang = chosenVoice.lang;
+    } else if (isStark) {
+      utter.lang = 'en-GB';
+    }
+    utter.pitch = isStark ? 0.88 : 1.06;
+    utter.rate = Math.min(1.35, Math.max(0.82, (isStark ? 0.96 : 1.0) * speed));
     window.speechSynthesis.speak(utter);
     return () => {
       window.speechSynthesis.cancel();
     };
-  }, [voiceEnabled, currentBeat?.id, storyMode, speed]);
+  }, [voiceEnabled, currentBeat?.id, storyMode, speed, isStark, voices]);
 
   // Cancel speech cleanly on unmount
   useEffect(() => {
@@ -190,7 +261,9 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
                 <span className="story-emoji">{currentBeat.emoji}</span>
               )}
               <span className="story-act-pill">
-                {isStark ? `J.A.R.V.I.S. // ${currentBeat.actLabel}` : currentBeat.actLabel}
+                {isStark
+                  ? `J.A.R.V.I.S. // ${currentBeat.starkActLabel || currentBeat.actLabel}`
+                  : currentBeat.actLabel}
               </span>
               <span className="story-step mono tiny">
                 {isStark
@@ -224,12 +297,22 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
 
           {storyMode ? (
             <>
-              <h3 className="story-headline">{currentBeat.headline}</h3>
-              <p className="story-narration">{currentBeat.narration}</p>
-              {currentBeat.funFact && (
+              <h3 className="story-headline">
+                {isStark
+                  ? currentBeat.starkHeadline || currentBeat.headline
+                  : currentBeat.headline}
+              </h3>
+              <p className="story-narration">
+                {isStark
+                  ? currentBeat.starkNarration || currentBeat.narration
+                  : currentBeat.narration}
+              </p>
+              {(isStark ? currentBeat.starkFunFact || currentBeat.funFact : currentBeat.funFact) && (
                 <div className="story-funfact">
-                  <span className="funfact-label">💡 How Scion Works:</span>{' '}
-                  {currentBeat.funFact}
+                  <span className="funfact-label">
+                    {isStark ? '◎ STARK SPEC:' : '💡 How Scion Works:'}
+                  </span>{' '}
+                  {isStark ? currentBeat.starkFunFact || currentBeat.funFact : currentBeat.funFact}
                 </div>
               )}
             </>
@@ -333,9 +416,19 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
             type="button"
             className={`ghost-btn ${voiceEnabled ? 'active' : ''}`}
             onClick={() => setVoiceEnabled((v) => !v)}
-            title="Read storybook narration aloud using browser speech"
+            title={
+              isStark
+                ? 'Enable British J.A.R.V.I.S. voice briefing (Web Speech API)'
+                : 'Read storybook narration aloud using browser speech'
+            }
           >
-            {voiceEnabled ? '🔊 Voice On' : '🔇 Voice'}
+            {voiceEnabled
+              ? isStark
+                ? '🔊 J.A.R.V.I.S. On'
+                : '🔊 Voice On'
+              : isStark
+                ? '🔇 J.A.R.V.I.S.'
+                : '🔇 Voice'}
           </button>
           <button type="button" className="ghost-btn" onClick={onClose}>
             Exit

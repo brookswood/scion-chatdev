@@ -245,6 +245,7 @@ def test_storybook_sprints_endpoint_live_and_demo(tmp_path: Path) -> None:
         assert ep215["badge"] == "Multi-Agent Relay"
         assert any(b["kind"] == "handoff" for b in ep215["beats"])
         assert all(b["narration"] and b["headline"] for b in ep215["beats"])
+        assert all(b.get("starkNarration") and b.get("starkHeadline") for b in ep215["beats"])
         assert len(live_data["castGuide"]) >= 8
 
         demo = client.get("/api/sprints?mode=demo")

@@ -259,14 +259,19 @@ export const App: React.FC = () => {
     }
 
     speechByAgent[currentBeat.agentId] = storyMode
-      ? currentBeat.speechBubble
+      ? theme === 'stark'
+        ? currentBeat.starkSpeechBubble || currentBeat.speechBubble
+        : currentBeat.speechBubble
       : currentBeat.rawText.slice(0, 110);
 
     return {
       activeAgentId: currentBeat.agentId,
       beatId: currentBeat.id,
       mood: currentBeat.mood,
-      nickname: currentBeat.nickname,
+      nickname:
+        theme === 'stark'
+          ? currentBeat.starkCallsign || currentBeat.nickname
+          : currentBeat.nickname,
       emoji: currentBeat.emoji,
       handoffFromId: currentBeat.handoffFromId ?? null,
       handoffToId: currentBeat.handoffToId ?? null,
@@ -274,7 +279,7 @@ export const App: React.FC = () => {
       speechByAgent,
       storybookMode: storyMode,
     };
-  }, [theaterOpen, currentBeat, beats, beatIndex, visibleAgents, storyMode]);
+  }, [theaterOpen, currentBeat, beats, beatIndex, visibleAgents, storyMode, theme]);
 
   const selectedAgent = useMemo(() => {
     if (!selectedAgentId) return null;
@@ -477,6 +482,7 @@ export const App: React.FC = () => {
 
         <CastModal
           open={castModalOpen}
+          theme={theme}
           castGuide={castGuide}
           onClose={() => setCastModalOpen(false)}
           onStartStoryReplay={openTheater}
