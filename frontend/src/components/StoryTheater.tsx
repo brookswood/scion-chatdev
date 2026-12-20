@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import type { SprintEpisode, StoryBeat } from '../types/office';
+import type { InterfaceTheme, SprintEpisode, StoryBeat } from '../types/office';
 
 interface StoryTheaterProps {
+  theme: InterfaceTheme;
   sprints: SprintEpisode[];
   selectedSprintId: string;
   beatIndex: number;
@@ -38,6 +39,7 @@ function moodDotColor(mood: StoryBeat['mood']): string {
 }
 
 export const StoryTheater: React.FC<StoryTheaterProps> = ({
+  theme,
   sprints,
   selectedSprintId,
   beatIndex,
@@ -57,6 +59,7 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
 }) => {
   const [episodesOpen, setEpisodesOpen] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const isStark = theme === 'stark';
 
   const currentSprint =
     sprints.find((s) => s.id === selectedSprintId) ?? sprints[0] ?? null;
@@ -95,11 +98,15 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
         <aside className="episode-picker" aria-label="Past Sprints and Episodes">
           <div className="episode-picker-head">
             <div>
-              <h3>🎬 Past Sprints</h3>
+              <h3>{isStark ? '⚡ MISSION ARCHIVE' : '🎬 Past Sprints'}</h3>
               <span className="tiny muted">
                 {loading
-                  ? 'Loading Scion history…'
-                  : `${sprints.length} playable episode${sprints.length === 1 ? '' : 's'}`}
+                  ? isStark
+                    ? 'QUERYING SCION TELEMETRY…'
+                    : 'Loading Scion history…'
+                  : isStark
+                    ? `${sprints.length} RECORDED MISSIONS`
+                    : `${sprints.length} playable episode${sprints.length === 1 ? '' : 's'}`}
               </span>
             </div>
             <button
@@ -171,10 +178,24 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
         >
           <div className="story-card-header">
             <div className="story-act-group">
-              <span className="story-emoji">{currentBeat.emoji}</span>
-              <span className="story-act-pill">{currentBeat.actLabel}</span>
+              {isStark ? (
+                <span className="jarvis-wave" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                <span className="story-emoji">{currentBeat.emoji}</span>
+              )}
+              <span className="story-act-pill">
+                {isStark ? `J.A.R.V.I.S. // ${currentBeat.actLabel}` : currentBeat.actLabel}
+              </span>
               <span className="story-step mono tiny">
-                Scene {currentBeat.stepNumber} of {beats.length}
+                {isStark
+                  ? `SEQ ${String(currentBeat.stepNumber).padStart(2, '0')}/${String(beats.length).padStart(2, '0')}`
+                  : `Scene ${currentBeat.stepNumber} of ${beats.length}`}
               </span>
             </div>
             <div className="story-card-toggles">
@@ -182,17 +203,21 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
                 type="button"
                 className={`story-mode-chip ${storyMode ? 'active' : ''}`}
                 onClick={onToggleStoryMode}
-                title="Switch between goofy plain-English Disney narration and raw Scion telemetry"
+                title="Switch between plain-English narration and raw Scion telemetry"
               >
-                {storyMode ? '🎭 Story Mode' : '🛠️ Raw Dev'}
+                {storyMode
+                  ? isStark
+                    ? '⚡ J.A.R.V.I.S. Brief'
+                    : '🎭 Story Mode'
+                  : '🛠️ Raw Dev'}
               </button>
               <button
                 type="button"
                 className="story-mode-chip"
                 onClick={onOpenCast}
-                title="Meet the studio characters"
+                title="Inspect studio AI roles"
               >
-                Cast
+                {isStark ? 'Specs' : 'Cast'}
               </button>
             </div>
           </div>
@@ -229,7 +254,7 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
             onClick={() => setEpisodesOpen((v) => !v)}
             title="Show or hide past sprints"
           >
-            🎬 Episodes ({sprints.length})
+            {isStark ? `⚡ Missions (${sprints.length})` : `🎬 Episodes (${sprints.length})`}
           </button>
 
           <div className="transport-group">
@@ -248,7 +273,7 @@ export const StoryTheater: React.FC<StoryTheaterProps> = ({
               onClick={onTogglePlay}
               disabled={beats.length === 0}
             >
-              {playing ? '❚❚ Pause' : '▶ Play Story'}
+              {playing ? '❚❚ Pause' : isStark ? '▶ Engage' : '▶ Play Story'}
             </button>
             <button
               type="button"

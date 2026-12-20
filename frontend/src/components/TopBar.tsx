@@ -1,5 +1,6 @@
 import React from 'react';
 import type {
+  InterfaceTheme,
   OfficeSnapshot,
   SeatingMode,
   ViewFilter,
@@ -7,6 +8,7 @@ import type {
 
 interface TopBarProps {
   snapshot: OfficeSnapshot | null;
+  theme: InterfaceTheme;
   mode: 'live' | 'demo';
   selectedProjectId: string;
   viewFilter: ViewFilter;
@@ -14,6 +16,7 @@ interface TopBarProps {
   showAllBubbles: boolean;
   replayOpen: boolean;
   sseConnected: boolean;
+  onThemeChange: (theme: InterfaceTheme) => void;
   onModeChange: (mode: 'live' | 'demo') => void;
   onProjectChange: (projectId: string) => void;
   onViewFilterChange: (filter: ViewFilter) => void;
@@ -25,6 +28,7 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   snapshot,
+  theme,
   mode,
   selectedProjectId,
   viewFilter,
@@ -32,6 +36,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   showAllBubbles,
   replayOpen,
   sseConnected,
+  onThemeChange,
   onModeChange,
   onProjectChange,
   onViewFilterChange,
@@ -43,14 +48,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   const hubConnected = snapshot?.hub.connected ?? false;
   const counts = snapshot?.counts;
   const scionUrl = snapshot?.scionPublicUrl || '';
+  const isStark = theme === 'stark';
 
   return (
-    <header className="topbar">
+    <header className={`topbar ${isStark ? 'stark-topbar' : ''}`}>
       <div className="topbar-left">
         <div className="brand">
-          <span className="brand-mark">◈</span>
+          <span className="brand-mark">{isStark ? '◎' : '◈'}</span>
           <div>
-            <div className="brand-title">Scion Virtual Office</div>
+            <div className="brand-title">
+              {isStark ? 'STARK // SCION HUD' : 'Scion Virtual Office'}
+            </div>
             <div className="brand-sub">
               <span
                 className={`status-dot ${
@@ -62,12 +70,37 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }`}
               />
               {mode === 'demo'
-                ? 'Demo Simulation · Live Sprint'
+                ? isStark
+                  ? 'SIMULATION_MODE // LIVE_SPRINT'
+                  : 'Demo Simulation · Live Sprint'
                 : hubConnected
-                  ? `Scion ${snapshot?.hub.scionVersion || 'Hub'} · Live`
-                  : 'Scion Hub Unreachable'}
+                  ? isStark
+                    ? `SCION_CORE v${snapshot?.hub.scionVersion || '0.4'} // ONLINE`
+                    : `Scion ${snapshot?.hub.scionVersion || 'Hub'} · Live`
+                  : isStark
+                    ? 'HUB_LINK // OFFLINE'
+                    : 'Scion Hub Unreachable'}
             </div>
           </div>
+        </div>
+
+        <div className="segmented theme-switcher" role="group" aria-label="Interface style">
+          <button
+            type="button"
+            className={theme === 'office' ? 'active' : ''}
+            onClick={() => onThemeChange('office')}
+            title="ChatDev-style Pixel Virtual Office"
+          >
+            🏢 Studio
+          </button>
+          <button
+            type="button"
+            className={theme === 'stark' ? 'active stark-tab-active' : ''}
+            onClick={() => onThemeChange('stark')}
+            title="Tony Stark / J.A.R.V.I.S. Holographic HUD"
+          >
+            ⚡ Stark HUD
+          </button>
         </div>
 
         <div className="segmented" role="group" aria-label="Source mode">
@@ -76,14 +109,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             className={mode === 'live' ? 'active' : ''}
             onClick={() => onModeChange('live')}
           >
-            Live Scion
+            {isStark ? 'LIVE' : 'Live Scion'}
           </button>
           <button
             type="button"
             className={mode === 'demo' ? 'active' : ''}
             onClick={() => onModeChange('demo')}
           >
-            Demo Sprint
+            {isStark ? 'SIM' : 'Demo Sprint'}
           </button>
         </div>
 
@@ -161,27 +194,33 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={() =>
             onSeatingModeChange(seatingMode === 'dynamic' ? 'desks' : 'dynamic')
           }
-          title="Toggle dynamic lounge walks vs. everyone stationed at department desks"
+          title="Toggle dynamic standby vs. all agents engaged"
         >
-          {seatingMode === 'dynamic' ? 'Dynamic Seating' : 'At Desks'}
+          {isStark
+            ? seatingMode === 'dynamic'
+              ? 'Orbital Auto'
+              : 'All Engaged'
+            : seatingMode === 'dynamic'
+              ? 'Dynamic Seating'
+              : 'At Desks'}
         </button>
 
         <button
           type="button"
           className={`ghost-btn ${showAllBubbles ? 'active' : ''}`}
           onClick={onToggleBubbles}
-          title="Pin speech bubbles on floor"
+          title="Pin callouts on canvas"
         >
-          Bubbles
+          {isStark ? 'Callouts' : 'Bubbles'}
         </button>
 
         <button
           type="button"
           className={`story-launch-btn ${replayOpen ? 'active' : ''}`}
           onClick={onToggleReplay}
-          title="Watch past sprints & interactions with goofy Disney-style narration"
+          title="Watch past sprints & interactions with narration"
         >
-          🎬 Story Replay
+          {isStark ? '⚡ Mission Replay' : '🎬 Story Replay'}
         </button>
 
         <button
@@ -190,7 +229,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onOpenCast}
           title="Meet the studio cast & how Google Scion works"
         >
-          🎭 Meet the Cast
+          {isStark ? '◎ Core Spec' : '🎭 Meet the Cast'}
         </button>
 
         {scionUrl && (

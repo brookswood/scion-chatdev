@@ -139,6 +139,7 @@ export interface ReplayEvent {
 
 export type ViewFilter = 'roles' | 'active' | 'all';
 export type SeatingMode = 'dynamic' | 'desks';
+export type InterfaceTheme = 'office' | 'stark';
 
 export type StoryMood =
   | 'sparkle'

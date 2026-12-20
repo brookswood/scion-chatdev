@@ -3,11 +3,14 @@ import { ActivityTicker } from './components/ActivityTicker';
 import { AgentDrawer } from './components/AgentDrawer';
 import { CastModal } from './components/CastModal';
 import { OfficeCanvas } from './components/OfficeCanvas';
+import { StarkCanvas } from './components/StarkCanvas';
+import { StarkSvgLayers } from './components/StarkSvgLayers';
 import { StoryTheater } from './components/StoryTheater';
 import { TopBar } from './components/TopBar';
 import type { StoryOverlayState } from './office/engine';
 import type {
   CastGuideEntry,
+  InterfaceTheme,
   OfficeAgent,
   OfficeSnapshot,
   OfficeStatus,
@@ -22,9 +25,16 @@ function initialModeFromUrl(): 'live' | 'demo' {
   return params.get('mode') === 'demo' ? 'demo' : 'live';
 }
 
+function initialThemeFromUrl(): InterfaceTheme {
+  const params = new URLSearchParams(window.location.search);
+  const v = (params.get('view') || params.get('theme') || '').toLowerCase();
+  return v === 'stark' ? 'stark' : 'office';
+}
+
 const SPEEDS = [0.75, 1, 1.5, 2];
 
 export const App: React.FC = () => {
+  const [theme, setTheme] = useState<InterfaceTheme>(initialThemeFromUrl);
   const [mode, setMode] = useState<'live' | 'demo'>(initialModeFromUrl);
   const [snapshot, setSnapshot] = useState<OfficeSnapshot | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
@@ -296,10 +306,29 @@ export const App: React.FC = () => {
     setPlaying(true);
   };
 
+  const handleThemeChange = (next: InterfaceTheme) => {
+    setTheme(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', next);
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const progressPct =
+    theaterOpen && beats.length > 0
+      ? Math.round(((beatIndex + 1) / beats.length) * 100)
+      : visibleAgents.length > 0
+        ? Math.round(
+            (visibleAgents.filter((a) => a.officeStatus === 'completed').length /
+              visibleAgents.length) *
+              100
+          )
+        : 0;
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell theme-${theme}`}>
       <TopBar
         snapshot={snapshot}
+        theme={theme}
         mode={mode}
         selectedProjectId={selectedProjectId}
         viewFilter={viewFilter}
@@ -307,6 +336,7 @@ export const App: React.FC = () => {
         showAllBubbles={showAllBubbles}
         replayOpen={theaterOpen}
         sseConnected={sseConnected}
+        onThemeChange={handleThemeChange}
         onModeChange={(next) => {
           setMode(next);
           setSelectedAgentId(null);
@@ -346,21 +376,48 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        <OfficeCanvas
-          agents={visibleAgents}
-          handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
-          seatingMode={theaterOpen ? 'dynamic' : seatingMode}
-          selectedAgentId={selectedAgentId}
-          focusAgentId={focusAgentId}
-          directorFollowAgentId={
-            theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
-          }
-          showAllBubbles={showAllBubbles || theaterOpen}
-          storyOverlay={storyOverlay}
-          onSelectAgent={(agent) => {
-            setSelectedAgentId(agent?.id ?? null);
-          }}
-        />
+        {theme === 'stark' ? (
+          <>
+            <StarkCanvas
+              agents={visibleAgents}
+              handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
+              seatingMode={theaterOpen ? 'dynamic' : seatingMode}
+              selectedAgentId={selectedAgentId}
+              focusAgentId={focusAgentId}
+              directorFollowAgentId={
+                theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
+              }
+              showAllBubbles={showAllBubbles || theaterOpen}
+              storyOverlay={storyOverlay}
+              onSelectAgent={(agent) => {
+                setSelectedAgentId(agent?.id ?? null);
+              }}
+            />
+            <StarkSvgLayers
+              snapshot={snapshot}
+              visibleAgents={visibleAgents}
+              activeMood={currentBeat?.mood}
+              progressPct={progressPct}
+              replayOpen={theaterOpen}
+            />
+          </>
+        ) : (
+          <OfficeCanvas
+            agents={visibleAgents}
+            handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
+            seatingMode={theaterOpen ? 'dynamic' : seatingMode}
+            selectedAgentId={selectedAgentId}
+            focusAgentId={focusAgentId}
+            directorFollowAgentId={
+              theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
+            }
+            showAllBubbles={showAllBubbles || theaterOpen}
+            storyOverlay={storyOverlay}
+            onSelectAgent={(agent) => {
+              setSelectedAgentId(agent?.id ?? null);
+            }}
+          />
+        )}
 
         {!theaterOpen && (
           <ActivityTicker
@@ -383,6 +440,7 @@ export const App: React.FC = () => {
 
         {theaterOpen && (
           <StoryTheater
+            theme={theme}
             sprints={sprints}
             selectedSprintId={currentSprint?.id ?? ''}
             beatIndex={beatIndex}
