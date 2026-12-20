@@ -1,6 +1,7 @@
 import React from 'react';
 import type {
   InterfaceTheme,
+  MainSurface,
   OfficeSnapshot,
   SeatingMode,
   ViewFilter,
@@ -9,6 +10,7 @@ import type {
 interface TopBarProps {
   snapshot: OfficeSnapshot | null;
   theme: InterfaceTheme;
+  surface: MainSurface;
   mode: 'live' | 'demo';
   selectedProjectId: string;
   viewFilter: ViewFilter;
@@ -17,6 +19,7 @@ interface TopBarProps {
   replayOpen: boolean;
   sseConnected: boolean;
   onThemeChange: (theme: InterfaceTheme) => void;
+  onSurfaceChange: (surface: MainSurface) => void;
   onModeChange: (mode: 'live' | 'demo') => void;
   onProjectChange: (projectId: string) => void;
   onViewFilterChange: (filter: ViewFilter) => void;
@@ -29,6 +32,7 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   snapshot,
   theme,
+  surface,
   mode,
   selectedProjectId,
   viewFilter,
@@ -37,6 +41,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   replayOpen,
   sseConnected,
   onThemeChange,
+  onSurfaceChange,
   onModeChange,
   onProjectChange,
   onViewFilterChange,
@@ -87,19 +92,33 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="segmented theme-switcher" role="group" aria-label="Interface style">
           <button
             type="button"
-            className={theme === 'office' ? 'active' : ''}
-            onClick={() => onThemeChange('office')}
+            className={surface === 'canvas' && theme === 'office' ? 'active' : ''}
+            onClick={() => {
+              onSurfaceChange('canvas');
+              onThemeChange('office');
+            }}
             title="ChatDev-style Pixel Virtual Office"
           >
             🏢 Studio
           </button>
           <button
             type="button"
-            className={theme === 'stark' ? 'active stark-tab-active' : ''}
-            onClick={() => onThemeChange('stark')}
+            className={surface === 'canvas' && theme === 'stark' ? 'active stark-tab-active' : ''}
+            onClick={() => {
+              onSurfaceChange('canvas');
+              onThemeChange('stark');
+            }}
             title="Tony Stark / J.A.R.V.I.S. Holographic HUD"
           >
             ⚡ Stark HUD
+          </button>
+          <button
+            type="button"
+            className={surface === 'project' ? 'active' : ''}
+            onClick={() => onSurfaceChange('project')}
+            title="Multi-dimensional GitHub Project & Factory Analytics Dashboard"
+          >
+            📊 GH Project
           </button>
         </div>
 

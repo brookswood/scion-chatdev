@@ -3,6 +3,7 @@ import { ActivityTicker } from './components/ActivityTicker';
 import { AgentDrawer } from './components/AgentDrawer';
 import { CastModal } from './components/CastModal';
 import { OfficeCanvas } from './components/OfficeCanvas';
+import { ProjectDashboard } from './components/ProjectDashboard';
 import { StarkCanvas } from './components/StarkCanvas';
 import { StarkSvgLayers } from './components/StarkSvgLayers';
 import { StoryTheater } from './components/StoryTheater';
@@ -10,7 +11,9 @@ import { TopBar } from './components/TopBar';
 import type { StoryOverlayState } from './office/engine';
 import type {
   CastGuideEntry,
+  GitHubDashboardData,
   InterfaceTheme,
+  MainSurface,
   OfficeAgent,
   OfficeSnapshot,
   OfficeStatus,
@@ -31,11 +34,20 @@ function initialThemeFromUrl(): InterfaceTheme {
   return v === 'stark' ? 'stark' : 'office';
 }
 
+function initialSurfaceFromUrl(): MainSurface {
+  const params = new URLSearchParams(window.location.search);
+  const v = (params.get('view') || params.get('surface') || '').toLowerCase();
+  return v === 'project' || v === 'github' ? 'project' : 'canvas';
+}
+
 const SPEEDS = [0.75, 1, 1.5, 2];
 
 export const App: React.FC = () => {
   const [theme, setTheme] = useState<InterfaceTheme>(initialThemeFromUrl);
+  const [surface, setSurface] = useState<MainSurface>(initialSurfaceFromUrl);
   const [mode, setMode] = useState<'live' | 'demo'>(initialModeFromUrl);
+  const [ghData, setGhData] = useState<GitHubDashboardData | null>(null);
+  const [ghLoading, setGhLoading] = useState(false);
   const [snapshot, setSnapshot] = useState<OfficeSnapshot | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState('');
@@ -128,6 +140,24 @@ export const App: React.FC = () => {
       setSeatingMode('dynamic');
     }
   }, [mode]);
+
+  const loadGitHubDashboard = (forceRefresh = false) => {
+    setGhLoading(true);
+    const params = new URLSearchParams({ mode });
+    if (forceRefresh) params.set('refresh', 'true');
+    fetch(`/api/github/dashboard?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((payload: GitHubDashboardData | null) => {
+        if (payload) setGhData(payload);
+      })
+      .catch(() => {})
+      .finally(() => setGhLoading(false));
+  };
+
+  useEffect(() => {
+    if (surface !== 'project') return;
+    loadGitHubDashboard(false);
+  }, [surface, mode]);
 
   // Fetch all past Sprints + Cast Guide whenever Theater or Cast Modal opens
   useEffect(() => {
@@ -318,6 +348,22 @@ export const App: React.FC = () => {
     window.history.replaceState({}, '', url.toString());
   };
 
+  const handleSurfaceChange = (next: MainSurface) => {
+    setSurface(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', next === 'project' ? 'project' : theme);
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const jumpToSprintReplay = (sprintId: string) => {
+    setSurface('canvas');
+    setSelectedAgentId(null);
+    setSelectedSprintId(sprintId);
+    setBeatIndex(0);
+    setTheaterOpen(true);
+    setPlaying(true);
+  };
+
   const progressPct =
     theaterOpen && beats.length > 0
       ? Math.round(((beatIndex + 1) / beats.length) * 100)
@@ -334,6 +380,7 @@ export const App: React.FC = () => {
       <TopBar
         snapshot={snapshot}
         theme={theme}
+        surface={surface}
         mode={mode}
         selectedProjectId={selectedProjectId}
         viewFilter={viewFilter}
@@ -342,6 +389,7 @@ export const App: React.FC = () => {
         replayOpen={theaterOpen}
         sseConnected={sseConnected}
         onThemeChange={handleThemeChange}
+        onSurfaceChange={handleSurfaceChange}
         onModeChange={(next) => {
           setMode(next);
           setSelectedAgentId(null);
@@ -354,6 +402,11 @@ export const App: React.FC = () => {
         onSeatingModeChange={setSeatingMode}
         onToggleBubbles={() => setShowAllBubbles((v) => !v)}
         onToggleReplay={() => {
+          if (surface === 'project') {
+            setSurface('canvas');
+            openTheater();
+            return;
+          }
           if (theaterOpen) {
             setTheaterOpen(false);
             setPlaying(false);
@@ -367,117 +420,129 @@ export const App: React.FC = () => {
       <main
         className={`studio-stage ${selectedAgent ? 'drawer-open' : ''} ${
           theaterOpen ? 'theater-open' : ''
-        }`}
+        } ${surface === 'project' ? 'project-surface' : ''}`}
       >
-        {snapshot && !snapshot.hub.connected && mode === 'live' && (
-          <div className="banner-notice">
-            <span>
-              Scion Hub at <code>{snapshot.hub.endpoint}</code> is unreachable (
-              {snapshot.hub.error || 'connection failed'}).
-            </span>
-            <button type="button" onClick={() => setMode('demo')}>
-              Preview Demo Sprint
-            </button>
-          </div>
-        )}
-
-        {theme === 'stark' ? (
-          <>
-            <StarkCanvas
-              agents={visibleAgents}
-              handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
-              seatingMode={theaterOpen ? 'dynamic' : seatingMode}
-              selectedAgentId={selectedAgentId}
-              focusAgentId={focusAgentId}
-              directorFollowAgentId={
-                theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
-              }
-              showAllBubbles={showAllBubbles || theaterOpen}
-              storyOverlay={storyOverlay}
-              onSelectAgent={(agent) => {
-                setSelectedAgentId(agent?.id ?? null);
-              }}
-            />
-            <StarkSvgLayers
-              snapshot={snapshot}
-              visibleAgents={visibleAgents}
-              activeMood={currentBeat?.mood}
-              progressPct={progressPct}
-              replayOpen={theaterOpen}
-            />
-          </>
-        ) : (
-          <OfficeCanvas
-            agents={visibleAgents}
-            handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
-            seatingMode={theaterOpen ? 'dynamic' : seatingMode}
-            selectedAgentId={selectedAgentId}
-            focusAgentId={focusAgentId}
-            directorFollowAgentId={
-              theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
-            }
-            showAllBubbles={showAllBubbles || theaterOpen}
-            storyOverlay={storyOverlay}
-            onSelectAgent={(agent) => {
-              setSelectedAgentId(agent?.id ?? null);
-            }}
-          />
-        )}
-
-        {!theaterOpen && (
-          <ActivityTicker
-            messages={snapshot?.messages ?? []}
-            onFocusAgentId={(agentId) => {
-              setSelectedAgentId(agentId);
-              setFocusAgentId(agentId);
-              window.setTimeout(() => setFocusAgentId(null), 150);
-            }}
-          />
-        )}
-
-        <AgentDrawer
-          agent={selectedAgent}
-          mode={mode}
-          allowSendMessage={snapshot?.allowSendMessage ?? false}
-          onClose={() => setSelectedAgentId(null)}
-          onSendMessage={handleSendMessage}
-        />
-
-        {theaterOpen && (
-          <StoryTheater
+        {surface === 'project' ? (
+          <ProjectDashboard
+            data={ghData}
+            loading={ghLoading}
             theme={theme}
-            sprints={sprints}
-            selectedSprintId={currentSprint?.id ?? ''}
-            beatIndex={beatIndex}
-            playing={playing}
-            speed={speed}
-            storyMode={storyMode}
-            directorCam={directorCam}
-            loading={sprintsLoading}
-            onSelectSprint={(id) => {
-              setSelectedSprintId(id);
-              setBeatIndex(0);
-              setPlaying(true);
-            }}
-            onBeatIndexChange={(idx) => {
-              setPlaying(false);
-              setBeatIndex(idx);
-            }}
-            onTogglePlay={() => {
-              if (beatIndex >= beats.length - 1) {
-                setBeatIndex(0);
-              }
-              setPlaying((p) => !p);
-            }}
-            onCycleSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
-            onToggleStoryMode={() => setStoryMode((v) => !v)}
-            onToggleDirectorCam={() => setDirectorCam((v) => !v)}
-            onOpenCast={() => setCastModalOpen(true)}
-            onClose={() => {
-              setTheaterOpen(false);
-              setPlaying(false);
-            }}
+            onRefresh={() => loadGitHubDashboard(true)}
+            onReplaySprint={jumpToSprintReplay}
           />
+        ) : (
+          <>
+            {snapshot && !snapshot.hub.connected && mode === 'live' && (
+              <div className="banner-notice">
+                <span>
+                  Scion Hub at <code>{snapshot.hub.endpoint}</code> is unreachable (
+                  {snapshot.hub.error || 'connection failed'}).
+                </span>
+                <button type="button" onClick={() => setMode('demo')}>
+                  Preview Demo Sprint
+                </button>
+              </div>
+            )}
+
+            {theme === 'stark' ? (
+              <>
+                <StarkCanvas
+                  agents={visibleAgents}
+                  handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
+                  seatingMode={theaterOpen ? 'dynamic' : seatingMode}
+                  selectedAgentId={selectedAgentId}
+                  focusAgentId={focusAgentId}
+                  directorFollowAgentId={
+                    theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
+                  }
+                  showAllBubbles={showAllBubbles || theaterOpen}
+                  storyOverlay={storyOverlay}
+                  onSelectAgent={(agent) => {
+                    setSelectedAgentId(agent?.id ?? null);
+                  }}
+                />
+                <StarkSvgLayers
+                  snapshot={snapshot}
+                  visibleAgents={visibleAgents}
+                  activeMood={currentBeat?.mood}
+                  progressPct={progressPct}
+                  replayOpen={theaterOpen}
+                />
+              </>
+            ) : (
+              <OfficeCanvas
+                agents={visibleAgents}
+                handoffs={theaterOpen ? [] : snapshot?.handoffs ?? []}
+                seatingMode={theaterOpen ? 'dynamic' : seatingMode}
+                selectedAgentId={selectedAgentId}
+                focusAgentId={focusAgentId}
+                directorFollowAgentId={
+                  theaterOpen && directorCam && currentBeat ? currentBeat.agentId : null
+                }
+                showAllBubbles={showAllBubbles || theaterOpen}
+                storyOverlay={storyOverlay}
+                onSelectAgent={(agent) => {
+                  setSelectedAgentId(agent?.id ?? null);
+                }}
+              />
+            )}
+
+            {!theaterOpen && (
+              <ActivityTicker
+                messages={snapshot?.messages ?? []}
+                onFocusAgentId={(agentId) => {
+                  setSelectedAgentId(agentId);
+                  setFocusAgentId(agentId);
+                  window.setTimeout(() => setFocusAgentId(null), 150);
+                }}
+              />
+            )}
+
+            <AgentDrawer
+              agent={selectedAgent}
+              mode={mode}
+              allowSendMessage={snapshot?.allowSendMessage ?? false}
+              onClose={() => setSelectedAgentId(null)}
+              onSendMessage={handleSendMessage}
+            />
+
+            {theaterOpen && (
+              <StoryTheater
+                theme={theme}
+                sprints={sprints}
+                selectedSprintId={currentSprint?.id ?? ''}
+                beatIndex={beatIndex}
+                playing={playing}
+                speed={speed}
+                storyMode={storyMode}
+                directorCam={directorCam}
+                loading={sprintsLoading}
+                onSelectSprint={(id) => {
+                  setSelectedSprintId(id);
+                  setBeatIndex(0);
+                  setPlaying(true);
+                }}
+                onBeatIndexChange={(idx) => {
+                  setPlaying(false);
+                  setBeatIndex(idx);
+                }}
+                onTogglePlay={() => {
+                  if (beatIndex >= beats.length - 1) {
+                    setBeatIndex(0);
+                  }
+                  setPlaying((p) => !p);
+                }}
+                onCycleSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+                onToggleStoryMode={() => setStoryMode((v) => !v)}
+                onToggleDirectorCam={() => setDirectorCam((v) => !v)}
+                onOpenCast={() => setCastModalOpen(true)}
+                onClose={() => {
+                  setTheaterOpen(false);
+                  setPlaying(false);
+                }}
+              />
+            )}
+          </>
         )}
 
         <CastModal
@@ -485,7 +550,10 @@ export const App: React.FC = () => {
           theme={theme}
           castGuide={castGuide}
           onClose={() => setCastModalOpen(false)}
-          onStartStoryReplay={openTheater}
+          onStartStoryReplay={() => {
+            setSurface('canvas');
+            openTheater();
+          }}
         />
       </main>
     </div>

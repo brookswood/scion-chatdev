@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from config import Settings
 from demo_adapter import DemoSimulator
+from github_client import GitHubDashboardClient, build_demo_github_dashboard
 from models import build_replay_events
 from scion_client import ScionBridgeError, ScionClient
 from storybook import build_sprint_episodes
@@ -109,10 +110,12 @@ def create_app(
     settings: Settings | None = None,
     client: ScionClient | None = None,
     demo: DemoSimulator | None = None,
+    gh_client: GitHubDashboardClient | None = None,
 ) -> FastAPI:
     cfg = settings or Settings.from_env()
     scion_client = client or ScionClient(cfg)
     demo_sim = demo or DemoSimulator(scion_public_url=cfg.scion_public_url)
+    github_client = gh_client or GitHubDashboardClient(cfg)
     hub = OfficeStateHub(cfg, scion_client, demo_sim)
 
     @asynccontextmanager
@@ -123,6 +126,7 @@ def create_app(
         finally:
             await hub.stop()
             await scion_client.close()
+            await github_client.close()
 
     app = FastAPI(
         title="Scion Virtual Office",
@@ -196,6 +200,23 @@ def create_app(
         payload = build_sprint_episodes(snap)
         payload["agents"] = snap.get("agents", [])
         return payload
+
+    @app.get("/api/github/dashboard")
+    async def api_github_dashboard(
+        mode: str | None = Query(default=None, pattern="^(live|demo)$"),
+        refresh: bool = Query(default=False),
+        repo: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        active_mode = mode or cfg.default_mode
+        if active_mode == "demo":
+            demo_snap = demo_sim.history_snapshot()
+            return build_demo_github_dashboard(demo_snap.get("agents", []))
+        live_snap = hub.latest_live_snapshot or await hub.refresh_live()
+        return await github_client.fetch_dashboard(
+            scion_agents=live_snap.get("agents", []),
+            force_refresh=refresh,
+            repo_override=repo,
+        )
 
     @app.get("/api/stream")
     async def api_stream(

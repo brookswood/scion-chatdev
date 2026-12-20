@@ -20,6 +20,9 @@ class Settings:
     scion_hub_token_file: Path
     scion_cli_path: str
     scion_project_dir: Path | None
+    github_repo: str
+    github_token: str | None
+    github_token_file: Path | None
     poll_interval_seconds: float
     allow_send_message: bool
     default_mode: str
@@ -36,6 +39,8 @@ class Settings:
         ).expanduser()
         project_dir_raw = os.environ.get("SCION_PROJECT_DIR", "").strip()
         project_dir = Path(project_dir_raw).expanduser() if project_dir_raw else None
+        gh_token_file_raw = os.environ.get("GITHUB_TOKEN_FILE", "").strip()
+        gh_token_file = Path(gh_token_file_raw).expanduser() if gh_token_file_raw else None
         poll_raw = os.environ.get("SCION_POLL_INTERVAL_SECONDS", "2.0")
         try:
             poll_interval = max(0.5, float(poll_raw))
@@ -53,6 +58,9 @@ class Settings:
             scion_hub_token_file=token_file,
             scion_cli_path=os.environ.get("SCION_CLI_PATH", "scion"),
             scion_project_dir=project_dir,
+            github_repo=os.environ.get("GITHUB_REPO", "").strip(),
+            github_token=os.environ.get("GITHUB_TOKEN") or None,
+            github_token_file=gh_token_file,
             poll_interval_seconds=poll_interval,
             allow_send_message=_parse_bool(
                 os.environ.get("SCION_ALLOW_SEND_MESSAGE"), True
@@ -74,4 +82,16 @@ class Settings:
                 return token or None
         except OSError:
             return None
+        return None
+
+    def read_github_token(self) -> str | None:
+        if self.github_token:
+            return self.github_token.strip()
+        if self.github_token_file:
+            try:
+                if self.github_token_file.is_file():
+                    tok = self.github_token_file.read_text(encoding="utf-8").strip()
+                    return tok or None
+            except OSError:
+                return None
         return None

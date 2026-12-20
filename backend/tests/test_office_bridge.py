@@ -141,6 +141,9 @@ def _test_settings(tmp_path: Path) -> Settings:
         scion_hub_token_file=tmp_path / "missing-token",
         scion_cli_path="scion",
         scion_project_dir=None,
+        github_repo="",
+        github_token=None,
+        github_token_file=None,
         poll_interval_seconds=60.0,
         allow_send_message=True,
         default_mode="live",
@@ -257,3 +260,24 @@ def test_storybook_sprints_endpoint_live_and_demo(tmp_path: Path) -> None:
         ep41 = next(s for s in demo_data["sprints"] if s["id"] == "sprint-41")
         assert ep41["outcome"] == "plot_twist"
         assert any(b["mood"] == "plot_twist" for b in ep41["beats"])
+
+
+def test_github_project_dashboard_demo_and_cross_join(tmp_path: Path) -> None:
+    settings = _test_settings(tmp_path)
+    stub = FakeScionClient(settings)
+    app = create_app(settings=settings, client=stub, demo=DemoSimulator())
+
+    with TestClient(app) as client:
+        resp = client.get("/api/github/dashboard?mode=demo")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["mode"] == "demo"
+        assert data["kpis"]["totalIssues"] == 6
+        assert data["kpis"]["mergedPrs"] == 4
+        assert data["kpis"]["scionLinkedIssues"] >= 2
+        assert len(data["dimensions"]["categories"]) >= 2
+        assert len(data["dimensions"]["impacts"]) >= 3
+        issue42 = next(i for i in data["issues"] if i["number"] == 42)
+        assert issue42["sprintId"] == "sprint-42"
+        assert len(issue42["scionRuns"]) >= 4
+        assert len(issue42["linkedPrs"]) == 1

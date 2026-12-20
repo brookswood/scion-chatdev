@@ -140,6 +140,102 @@ export interface ReplayEvent {
 export type ViewFilter = 'roles' | 'active' | 'all';
 export type SeatingMode = 'dynamic' | 'desks';
 export type InterfaceTheme = 'office' | 'stark';
+export type MainSurface = 'canvas' | 'project';
+
+export interface GitHubPrSummary {
+  number: number;
+  title: string;
+  state: 'open' | 'merged' | 'closed' | string;
+  url: string;
+  createdAt: string;
+  mergedAt: string;
+  cycleHours: number | null;
+  draft: boolean;
+  headRef: string;
+}
+
+export interface LinkedScionRun {
+  id: string;
+  name: string;
+  roleLabel: string;
+  department: string;
+  officeStatus: OfficeStatus;
+  activity: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  scionUrl: string;
+}
+
+export interface GitHubIssueItem {
+  number: number;
+  title: string;
+  state: 'open' | 'closed' | string;
+  stage: 'shipped' | 'closed' | 'in_factory' | 'guardrail_paused' | 'queued_factory' | 'triage' | string;
+  url: string;
+  labels: string[];
+  category: string;
+  impact: string;
+  source: string;
+  isFactory: boolean;
+  milestone: string;
+  createdAt: string;
+  closedAt: string;
+  updatedAt: string;
+  createdTs: number;
+  cycleHours: number | null;
+  cycleLabel: string;
+  comments: number;
+  bodyPreview: string;
+  linkedPrs: GitHubPrSummary[];
+  scionRuns: LinkedScionRun[];
+  sprintId: string | null;
+}
+
+export interface DimensionRow {
+  key: string;
+  open: number;
+  closed: number;
+  total: number;
+}
+
+export interface GitHubDashboardData {
+  mode: 'live' | 'demo';
+  configured: boolean;
+  repo: string;
+  generatedAt: string;
+  error: string | null;
+  kpis: {
+    totalIssues: number;
+    openIssues: number;
+    closedIssues: number;
+    closureRatePct: number;
+    factoryIssues: number;
+    scionLinkedIssues: number;
+    mergedPrs: number;
+    openPrs: number;
+    highImpactOpen: number;
+    medianCycleHours: number | null;
+    medianCycleLabel: string;
+  };
+  funnel: Array<{ stage: string; count: number; pct: number }>;
+  dimensions: {
+    categories: DimensionRow[];
+    impacts: DimensionRow[];
+    sources: DimensionRow[];
+    milestones: DimensionRow[];
+    topLabels: Array<{ key: string; count: number }>;
+    specialists: Array<{ key: string; count: number }>;
+  };
+  timeline: Array<{
+    date: string;
+    opened: number;
+    closed: number;
+    mergedPrs: number;
+  }>;
+  issues: GitHubIssueItem[];
+  prs: GitHubPrSummary[];
+}
 
 export type StoryMood =
   | 'sparkle'
