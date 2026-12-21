@@ -4,7 +4,8 @@ A lightweight, **ChatDev-inspired Animated Virtual Office** built to run directl
 
 Scion already handles agent lifecycle, containers, terminals, logs, trajectories, templates, skills, secrets, and messaging natively. **Scion Virtual Office** adds the missing spatial developer experience without duplicating Scion:
 
-- **Dual Switchable Interfaces (`🏢 Studio` ↔ `⚡ Stark HUD` / `?view=stark`)** — Flip instantaneously between a warm ChatDev-style **2D Pixel-Studio Floorplan** and a **Tony Stark / J.A.R.V.I.S. Holographic HUD** (see [docs/STARK_HUD_DESIGN.md](./docs/STARK_HUD_DESIGN.md)) featuring a 3D-projected golden volumetric neural core, rotating Arc Reactor calibration rings, layered interactive SVG telemetry gauges, orbital agent sub-cores inside container isolation shields, and synaptic laser handoff conduits.
+- **Three Switchable Views (`🏢 Studio` ↔ `⚡ Stark HUD` ↔ `📊 GH Project`)** — Flip instantaneously between a warm ChatDev-style **2D Pixel-Studio Floorplan** (`?view=office`), a **Tony Stark / J.A.R.V.I.S. Holographic HUD** (`?view=stark`; see [docs/STARK_HUD_DESIGN.md](./docs/STARK_HUD_DESIGN.md)) with 3D golden volumetric neural core, Arc Reactor calibration rings, layered interactive SVG telemetry, Tony & J.A.R.V.I.S. banter, and a British **J.A.R.V.I.S.** voice narrator, plus a **Multi-Dimensional GitHub Project Dashboard** (`?view=project`).
+- **Multi-Dimensional GitHub Project & Factory Analytics (`📊 GH Project` / `?view=project`)** — Connects to any configured GitHub repository (`GITHUB_REPO` + `GITHUB_TOKEN_FILE`) to display holistic KPIs, interactive cross-filtering across Category, Impact, Intake Source, Factory Delivery Funnel, Daily Velocity Timeline, and Scion Specialist Activity—with single-issue drill-down linking PRs, Scion runs, and one-click **`▶ Replay Sprint`**.
 - **Animated 2D Pixel-Studio Floorplan (`?view=office`)** — Automatically maps any Scion agent template (`*-persona-*`, `startup-orchestrator`, `worker`, or custom templates) into 5 functional departments (**Product & Strategy**, **Design & UX Studio**, **Architecture Lab**, **Engineering Floor**, **QA, Security & Release**) plus a **Break Room & Lounge** for standby/completed agents.
 - **Live Movement, Status & Speech Bubbles** — Agents walk between the Lounge and their Department Desks as they wake up or finish work, type at glowing dual monitors while `working`, raise amber `!` badges when waiting for human input, surface live speech bubbles from Scion's `/api/v1/messages`, and render glowing handoff arcs across roles.
 - **Smart Team Grouping** — Collapses dozens of historical runs into 1 live representative per role by default (with toggles for `Team`, `Active`, or `All`, plus `Dynamic Seating` vs. `At Desks`).
@@ -67,6 +68,8 @@ chmod +x deploy/deploy.sh
 SCION_SSH_TARGET="user@your-scion-host" \
 SCION_PUBLIC_URL="https://your-scion-host.ts.net:10443" \
 SCION_CLI_PATH="~/.local/bin/scion" \
+GITHUB_REPO="owner/repo" \
+GITHUB_TOKEN_FILE="~/path/to/github-token" \
 TAILSCALE_PORT="10444" \
 ./deploy/deploy.sh
 ```
@@ -92,6 +95,9 @@ See [`.env.example`](./.env.example) for all environment variables:
 | `SCION_HUB_TOKEN` | `""` | Optional inline bearer token override |
 | `SCION_CLI_PATH` | `scion` | Path to `scion` CLI for quick-nudge message delivery |
 | `SCION_PROJECT_DIR` | `""` | Optional project checkout path for `scion message` context |
+| `GITHUB_REPO` | `""` | Optional `owner/repo` for the `📊 GH Project` multi-dimensional dashboard |
+| `GITHUB_TOKEN_FILE` | `""` | Server-side path to a GitHub token file (never exposed to clients) |
+| `GITHUB_TOKEN` | `""` | Optional inline GitHub token override |
 | `SCION_ALLOW_SEND_MESSAGE` | `true` | Enable/disable quick-nudge messages (`false` = strictly read-only) |
 | `SCION_DEFAULT_MODE` | `live` | `live` or `demo` |
 | `PORT` | `8090` | Loopback bind port |
